@@ -1,7 +1,7 @@
-// Facebook (Meta) Pixel. It only runs when NEXT_PUBLIC_FB_PIXEL_ID is set in Vercel, so the page
-// works the same without it.
+// Facebook (Meta) Pixel "elarain" (Events Manager, ad account 1330771028655359). A Pixel ID isn't
+// secret — it is visible in every page that loads it. NEXT_PUBLIC_FB_PIXEL_ID in Vercel overrides it.
 // Pixel IDs are digits only; anything else is dropped so it can't end up inside the script.
-export const FB_PIXEL_ID = (process.env.NEXT_PUBLIC_FB_PIXEL_ID ?? "").replace(/\D/g, "")
+export const FB_PIXEL_ID = (process.env.NEXT_PUBLIC_FB_PIXEL_ID || "1627217049185266").replace(/\D/g, "")
 
 type Fbq = (...args: unknown[]) => void
 
