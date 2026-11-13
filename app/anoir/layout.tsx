@@ -5,7 +5,7 @@ import Link from 'next/link'
 import {
   LayoutDashboard, Package, RotateCcw, ScanLine, ChevronDown, Globe, Inbox, Sparkles, Plus,
   History, Settings, RefreshCw, LogOut, Menu, Wifi, WifiOff, Camera, PackageCheck,
-  MessageCircle, ShoppingBag, Bot, CalendarDays, Tag,
+  MessageCircle, ShoppingBag, Bot, CalendarDays, Tag, Megaphone,
 } from 'lucide-react'
 import { getRetourOrders } from '@/lib/retours-api'
 
@@ -60,6 +60,7 @@ const navAdmin: NavEntry[] = [
   { href: '/anoir/journal', label: 'Journal', icon: CalendarDays },
   { href: '/anoir/sara', label: 'Sara Chat', icon: MessageCircle },
   { href: '/anoir/packs', label: 'Packs & prix', icon: Tag },
+  { href: '/anoir/offres', label: 'Offres pub', icon: Megaphone },
 ]
 
 const navOutils: NavEntry[] = [

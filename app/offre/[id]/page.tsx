@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { Tajawal } from "next/font/google"
-import { getPacks } from "@/lib/packs"
+import { getOffres } from "@/lib/packs"
 import { PackLanding } from "@/components/offre/pack-landing"
 import { FbPixelScript } from "@/components/offre/fb-pixel-script"
 import { packTitles } from "@/components/offre/shared"
@@ -10,7 +10,7 @@ import { packTitles } from "@/components/offre/shared"
 
 const tajawal = Tajawal({ subsets: ["arabic", "latin"], weight: ["400", "500", "700", "800"], display: "swap" })
 
-const livePacks = async () => (await getPacks()).filter((p) => p.inStock && p.name)
+const livePacks = async () => (await getOffres()).filter((p) => p.inStock && p.name)
 const findPack = async (id: string) => (await livePacks()).find((p) => String(p.id) === id)
 
 // Packs added in the dashboard get their page on first visit; prices refresh within 5 minutes
