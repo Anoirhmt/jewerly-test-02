@@ -1,7 +1,6 @@
 "use client"
 
 import { useEffect, useMemo, useRef, useState } from "react"
-import Link from "next/link"
 import { AnimatePresence, motion } from "framer-motion"
 import { ChevronDown, Gift, PackageCheck, PhoneCall, Star, Truck, Wallet } from "lucide-react"
 import type { Product } from "@/data/products"
@@ -19,7 +18,7 @@ const FAQ = [
   { q: "واش غادي تتاصلو بيا؟", a: "إيه، كنتاصلو بيك فالهاتف باش نأكدو معاك الطلب والعنوان قبل الإرسال." },
 ]
 
-export function PackLanding({ pack: p, others, arabicFont }: { pack: Product; others: Product[]; arabicFont: string }) {
+export function PackLanding({ pack: p, arabicFont }: { pack: Product; arabicFont: string }) {
   const t = useMemo(() => packTitles(p), [p])
   const [color, setColor] = useState<string | undefined>(p.variants?.[0]?.color)
   const [shot, setShot] = useState<string | null>(null)
@@ -74,9 +73,8 @@ export function PackLanding({ pack: p, others, arabicFont }: { pack: Product; ot
       </div>
 
       <header className="mx-auto flex max-w-5xl items-center justify-center px-5 py-3">
-        <Link href="/offre" aria-label="Elarain — toutes les offres">
-          <img src={LOGO_URL} alt="Elarain Jewelry" className="h-11 w-11 rounded-full object-contain" />
-        </Link>
+        {/* Not a link: ad visitors stay on this pack's page. */}
+        <img src={LOGO_URL} alt="Elarain Jewelry" className="h-11 w-11 rounded-full object-contain" />
       </header>
 
       <main className="mx-auto max-w-5xl px-4 pb-32 lg:grid lg:grid-cols-2 lg:items-start lg:gap-10 lg:pb-16">
@@ -235,27 +233,10 @@ export function PackLanding({ pack: p, others, arabicFont }: { pack: Product; ot
         </section>
       </main>
 
-      {/* Other packs */}
-      {others.length > 0 && (
-        <section className="mx-auto max-w-5xl px-4 pb-32 lg:pb-16">
-          <h2 className="text-[18px] font-bold">باكات أخرى غادي تعجبك</h2>
-          <div className="-mx-4 mt-3 flex snap-x gap-3 overflow-x-auto px-4 pb-2">
-            {others.map((o) => {
-              const ot = packTitles(o)
-              return (
-                <Link key={o.id} href={`/offre/${o.id}`} className="w-40 shrink-0 snap-start overflow-hidden rounded-2xl bg-white shadow-[0_10px_24px_-18px_rgba(80,40,40,0.6)]">
-                  <img src={imageFor(o, o.variants?.[0]?.color)} alt={ot.fr} loading="lazy" className="aspect-square w-full object-cover" />
-                  <div className="p-2.5">
-                    <p className="truncate text-[13px] font-bold">{ot.ar}</p>
-                    <p className="text-[14px] font-extrabold" style={{ color: BRAND }} dir="ltr">{o.price} DH</p>
-                  </div>
-                </Link>
-              )
-            })}
-          </div>
-          <p className="mt-6 text-center text-[12px] text-neutral-400">© {new Date().getFullYear()} Elarain Jewelry</p>
-        </section>
-      )}
+      {/* No "other packs" list: an ad visitor sees only the pack from the ad. Bottom padding leaves room for the sticky bar. */}
+      <footer className="mx-auto max-w-5xl px-4 pb-32 lg:pb-16">
+        <p className="text-center text-[12px] text-neutral-400">© {new Date().getFullYear()} Elarain Jewelry</p>
+      </footer>
 
       {/* Sticky order bar (mobile) */}
       <AnimatePresence>

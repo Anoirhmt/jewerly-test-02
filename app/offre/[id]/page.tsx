@@ -40,11 +40,10 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
 export default async function Page({ params }: { params: { id: string } }) {
   const pack = await findPack(params.id)
   if (!pack) notFound()
-  const others = (await livePacks()).filter((p) => p.id !== pack.id)
   return (
     <>
       <FbPixelScript />
-      <PackLanding pack={pack} others={others} arabicFont={tajawal.className} />
+      <PackLanding pack={pack} arabicFont={tajawal.className} />
     </>
   )
 }
