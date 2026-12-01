@@ -13,16 +13,19 @@ const HAS_ADMIN = (process.env.VPS_ADMIN_PASSWORD || '').length > 0
 export const maxDuration = 30
 
 // This address is public (the checkout calls it from the browser), so it only passes on what a real order looks
-// like: a Moroccan phone, short texts, no links. The VPS also limits how many confirmations a phone / an hour gets.
+// like: a Moroccan phone, no links, 1-10 items; too-long texts are cut. The VPS logs every order and limits only how
+// many WhatsApp messages a phone / a visitor / an hour gets.
 const PHONE_RE = /^0[5-7]\d{8}$/
-const LINK_RE = /https?:|www\.|\.(com|net|org|ma|me|ly|io|xyz|link)\b/i
+const LINK_RE =
+  /https?:|www\.|bit\.ly|wa\.me|[a-z0-9-]\.(com|net|org|ly|io|xyz|link|store|shop|site|online|top|info|click)\b|\b[a-z0-9-]{3,}\.(ma|me)\//i
 
 type Item = { name?: unknown; price?: unknown; quantity?: unknown; selectedColor?: unknown; image?: unknown }
 
+// too long = cut (a real customer's long address must not lose the confirmation); a link = refused
 function text(v: unknown, max: number): string | null {
   const s = typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : ''
-  if (s.length > max || LINK_RE.test(s)) return null
-  return s
+  if (LINK_RE.test(s)) return null
+  return s.slice(0, max)
 }
 
 function clean(body: Record<string, unknown>) {
@@ -64,6 +67,8 @@ export async function POST(req: Request) {
   const isEmpty = body && typeof body === 'object' && Object.keys(body).length === 0
   const data = isEmpty ? {} : clean(body ?? {})
   if (!data) return NextResponse.json({ ok: false, error: 'invalid' }, { status: 400 })
+  // the visitor's address (Vercel sets these headers; a browser can't fake them there) for the VPS per-visitor limit
+  const ip = (req.headers.get('x-real-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0] || '').trim().slice(0, 64)
   try {
     const res = await fetch(`${VPS}/api/order-confirm`, {
       method: 'POST',
@@ -71,6 +76,7 @@ export async function POST(req: Request) {
         'Content-Type': 'application/json',
         ...(HAS_ADMIN ? { Authorization: vpsAuth() } : {}),
         ...(TOKEN.length >= 32 ? { 'X-Order-Token': TOKEN } : {}),
+        ...(/^[0-9a-fA-F:.]{3,64}$/.test(ip) ? { 'X-Client-IP': ip } : {}),
       },
       body: JSON.stringify(data),
       signal: AbortSignal.timeout(20000),
