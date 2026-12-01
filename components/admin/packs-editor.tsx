@@ -1,17 +1,29 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ArrowDown, ArrowUp, Check, Copy, ExternalLink, ImagePlus, Loader2, Pencil, Plus, Save, Search, Trash2, X,
+  ArrowDown, ArrowUp, Check, Copy, CopyPlus, ExternalLink, ImagePlus, Loader2, Pencil, Plus, Save, Search, Trash2, X,
 } from 'lucide-react'
 import type { Product } from '@/data/products'
 import { shrinkImage } from '@/lib/shrink-image'
 
-// Packs editor used by two dashboard pages, each with its own list on the VPS:
-// - "shop"   (/anoir/packs):  the shop and product pages.
-// - "offres" (/anoir/offres): the Facebook ad pages (/offre) only — ad prices never touch the shop.
+// Products editor, each mode with its own list on the VPS:
+// - "shop"    (/anoir/packs → "Produits", stone Packs): the shop's packs.
+// - "catalog" (/anoir/packs → "Produits", stones Montres + Bijoux): the shop's montres and bijoux (catalog.json).
+//             The WHOLE catalog is always saved (the stone only filters what is shown), with the number of deleted
+//             products, so the server can refuse a list that would lose products.
+// - "offres"  (/anoir/offres): the Facebook ad pages (/offre) only — ad prices never touch the shop.
+// "Livraison gratuite" (freeShip) per product in shop + catalog modes (never on the ad pages: always free there).
 
 type Pack = Product
-type Mode = 'shop' | 'offres'
+export type Mode = 'shop' | 'offres' | 'catalog'
+export type Section = 'montres' | 'bijoux'
+const SECTIONS = {
+  montres: { title: 'Montres', cats: ['watch'], newCat: 'watch' },
+  bijoux: { title: 'Bijoux', cats: ['bracelet', 'collier', 'bague', 'boucles', 'parure', 'accessoire'], newCat: 'bracelet' },
+} as const
+const BIJOU_KINDS: [string, string][] = [
+  ['bracelet', 'Bracelet'], ['collier', 'Collier'], ['bague', 'Bague'], ['boucles', "Boucles d'oreilles"], ['parure', 'Parure'], ['accessoire', 'Accessoire'],
+]
 const MODES = {
   shop: {
     api: '/api/admin/packs',
@@ -29,6 +41,14 @@ const MODES = {
     link: (id: number) => `https://www.elarain.store/offre/${id}`,
     linkTitle: 'Voir la page pub',
   },
+  catalog: {
+    api: '/api/admin/catalog',
+    title: 'Produits',
+    intro: 'Montres et bijoux de la boutique : photos, prix, couleurs, stock, livraison gratuite.',
+    deliveryKey: 'elarain-packs-delivery',
+    link: (id: number) => `https://www.elarain.store/products/${id}`,
+    linkTitle: 'Voir sur la boutique',
+  },
 } as const
 const COLORS = [
   { v: 'gold', label: 'Doré', hex: '#d4a64a' },
@@ -40,7 +60,12 @@ const COLORS = [
 const ERRORS: Record<string, string> = {
   unauthorized: 'Session expirée : reconnectez-vous sur elarain.store/anoir (dans un autre onglet pour garder vos changements), puis Enregistrer.',
   vps: 'Le serveur ne répond pas. Réessayez.',
-  'duplicate-id': 'Deux packs ont le même numéro.',
+  'duplicate-id': 'Deux produits ont le même numéro.',
+  'would-remove': 'Le serveur a refusé : cette liste aurait effacé des produits. Rechargez la page puis recommencez.',
+  changed: "Quelqu'un a enregistré entre-temps (autre téléphone ou onglet). Rechargez la page, puis refaites votre changement.",
+  'id-used-by-pack': 'Ce numéro est déjà pris par un pack. Rechargez la page puis recommencez.',
+  'id-used-by-catalog': 'Ce numéro est déjà pris par une montre ou un bijou. Rechargez la page puis recommencez.',
+  'invalid:category': 'Type de produit inconnu.',
   'too-big': 'Photo trop lourde.',
   'not-image': "Ce fichier n'est pas une photo.",
 }
@@ -56,12 +81,28 @@ function store(key: string, value?: string) {
   return ''
 }
 
-export function PacksEditor({ mode }: { mode: Mode }) {
+export function PacksEditor({
+  mode, section, embedded, onDirty, onSaved,
+}: {
+  mode: Mode
+  section?: Section
+  embedded?: boolean
+  onDirty?: (dirty: boolean) => void
+  onSaved?: () => void
+}) {
   const cfg = MODES[mode]
+  const sec = mode === 'catalog' ? SECTIONS[section ?? 'montres'] : null
+  const noun: 'pack' | 'bijou' | 'montre' = mode === 'catalog' ? (section === 'bijoux' ? 'bijou' : 'montre') : 'pack'
+  const newLabel = noun === 'pack' ? 'Nouveau pack' : noun === 'bijou' ? 'Nouveau bijou' : 'Nouvelle montre'
+  const addLabel = noun === 'pack' ? 'Ajouter un pack' : noun === 'bijou' ? 'Ajouter un bijou' : 'Ajouter une montre'
+  const searchLabel = noun === 'pack' ? 'Chercher un pack…' : noun === 'bijou' ? 'Chercher un bijou…' : 'Chercher une montre…'
   const DELIVERY_KEY = cfg.deliveryKey
   const [packs, setPacks] = useState<Pack[] | null>(null)
   const [saved, setSaved] = useState<string>('')
-  const [source, setSource] = useState<'vps' | 'file' | 'copy'>('vps')
+  const [source, setSource] = useState<'vps' | 'file' | 'copy' | 'new'>('vps')
+  const [otherIds, setOtherIds] = useState<number[]>([]) // numbers used by the other list (packs <-> catalog)
+  const [version, setVersion] = useState('') // catalog: the list version loaded (server refuses a save from an old copy)
+  const [maxEver, setMaxEver] = useState(0) // catalog: highest number ever used (deleted numbers are never reused)
   const [loadError, setLoadError] = useState('')
   const [editing, setEditing] = useState<Pack | null>(null)
   const [query, setQuery] = useState('')
@@ -83,10 +124,17 @@ export function PacksEditor({ mode }: { mode: Mode }) {
     setLoadError('')
     try {
       const r = await fetch(cfg.api, { cache: 'no-store' })
-      const d = (await r.json()) as { packs: Pack[]; source: 'vps' | 'file' | 'copy' }
-      setPacks(d.packs)
-      setSaved(JSON.stringify(d.packs))
+      const d = (await r.json()) as {
+        packs?: Pack[]; products?: Pack[]; source: 'vps' | 'file' | 'copy' | 'new'; otherIds?: number[]; version?: string; maxId?: number
+      }
+      const list = d.packs ?? d.products
+      if (!Array.isArray(list)) throw new Error('list')
+      setPacks(list)
+      setSaved(JSON.stringify(list))
       setSource(d.source)
+      setOtherIds(Array.isArray(d.otherIds) ? d.otherIds : [])
+      setVersion(typeof d.version === 'string' ? d.version : '')
+      setMaxEver(Number(d.maxId) || 0)
     } catch {
       setLoadError('Impossible de charger les packs.')
     }
@@ -97,6 +145,10 @@ export function PacksEditor({ mode }: { mode: Mode }) {
     if (d > 0) setDelivery(d)
     load()
   }, [])
+
+  useEffect(() => {
+    onDirty?.(dirty)
+  }, [dirty]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!dirty) return
@@ -113,11 +165,14 @@ export function PacksEditor({ mode }: { mode: Mode }) {
   const update = (id: number, patch: Partial<Pack>) =>
     setPacks((list) => list && list.map((p) => (p.id === id ? clean({ ...p, ...patch }) : p)))
 
+  // In Montres / Bijoux the list holds both: ↑ ↓ swap with the next product OF THE SAME STONE.
+  const inSection = (p: Pack) => !sec || (sec.cats as readonly string[]).includes((p.category ?? '').toLowerCase())
   function move(id: number, dir: -1 | 1) {
     setPacks((list) => {
       if (!list) return list
       const i = list.findIndex((p) => p.id === id)
-      const j = i + dir
+      let j = i + dir
+      while (j >= 0 && j < list.length && !inSection(list[j]!)) j += dir
       if (i < 0 || j < 0 || j >= list.length) return list
       const next = [...list]
       ;[next[i], next[j]] = [next[j]!, next[i]!]
@@ -125,9 +180,31 @@ export function PacksEditor({ mode }: { mode: Mode }) {
     })
   }
 
+  // New numbers: shop packs + catalog start at 1000 and never take a number of the other list (the product page and
+  // the cart find products by number). The ad offers keep their own numbering.
+  const nextId = (extra: number[] = []) =>
+    mode === 'offres'
+      ? Math.max(200, ...extra, ...(packs ?? []).map((p) => p.id)) + 1
+      : Math.max(999, maxEver, ...extra, ...otherIds, ...(packs ?? []).map((p) => p.id)) + 1
+
   function newPack() {
-    const id = Math.max(200, ...(packs ?? []).map((p) => p.id)) + 1
-    setEditing({ id, name: '', description: '', price: 199, category: 'pack', rating: 4.8, reviews: 0, inStock: true, isPack: true })
+    const id = nextId()
+    setEditing(
+      sec
+        ? { id, name: '', description: '', price: 99, category: sec.newCat, rating: 4.8, reviews: 0, inStock: true, isPack: false }
+        : { id, name: '', description: '', price: 199, category: 'pack', rating: 4.8, reviews: 0, inStock: true, isPack: true },
+    )
+  }
+
+  // « Dupliquer »: keeps the changes made to this pack in the list, then opens a copy (same settings and photos)
+  // under a new number. Nothing is saved on the site until « Enregistrer ».
+  function duplicate(p: Pack) {
+    const id = nextId([p.id])
+    setPacks((list) => {
+      if (!list) return list
+      return list.some((x) => x.id === p.id) ? list.map((x) => (x.id === p.id ? clean(p) : x)) : [...list, clean(p)]
+    })
+    setEditing({ ...p, id })
   }
 
   function applyEdit(p: Pack) {
@@ -145,19 +222,28 @@ export function PacksEditor({ mode }: { mode: Mode }) {
 
   async function save() {
     if (!packs) return
+    if (mode === 'catalog' && source === 'file') {
+      return flash(false, "Le serveur n'a pas répondu au chargement : rechargez la page avant d'enregistrer.")
+    }
     const bad = packs.find((p) => !p.name.trim() || !(p.price > 0) || !(p.image || p.variants?.length))
-    if (bad) return flash(false, `Pack ${bad.id} : il manque le nom, le prix ou la photo.`)
+    if (bad) return flash(false, `Produit ${bad.id} : il manque le nom, le prix ou la photo.`)
     setSaving(true)
     try {
+      const before = (JSON.parse(saved || '[]') as Pack[]).map((p) => p.id)
+      const removed = before.filter((id) => !packs.some((p) => p.id === id)).length
       const r = await fetch(cfg.api, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ packs }),
+        body: JSON.stringify(mode === 'catalog' ? { products: packs, removed, version } : { packs }),
       })
-      const d = (await r.json()) as { ok: boolean; packs?: Pack[]; error?: string }
-      if (d.ok && d.packs) {
-        setPacks(d.packs)
-        setSaved(JSON.stringify(d.packs))
+      const d = (await r.json()) as { ok: boolean; packs?: Pack[]; products?: Pack[]; error?: string; version?: string; maxId?: number }
+      const list = d.packs ?? d.products
+      if (d.ok && list) {
+        if (typeof d.version === 'string') setVersion(d.version)
+        if (d.maxId) setMaxEver(Number(d.maxId) || 0)
+        onSaved?.()
+        setPacks(list)
+        setSaved(JSON.stringify(list))
         setSource('vps')
         flash(true, 'Enregistré — le site est à jour.')
       } else {
@@ -170,7 +256,8 @@ export function PacksEditor({ mode }: { mode: Mode }) {
     }
   }
 
-  const shown = (packs ?? []).filter((p) => {
+  const sectionList = (packs ?? []).filter(inSection)
+  const shown = sectionList.filter((p) => {
     if (tab === 'on' && !p.inStock) return false
     if (tab === 'off' && p.inStock) return false
     const q = query.trim().toLowerCase()
@@ -180,13 +267,19 @@ export function PacksEditor({ mode }: { mode: Mode }) {
   return (
     <div className="cl-scope max-w-6xl mx-auto pb-28">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight" style={{ color: 'var(--cl-text)' }}>{cfg.title}</h1>
-          <p className="text-sm mt-1" style={{ color: 'var(--cl-muted)' }}>{cfg.intro}</p>
-        </div>
+        {embedded ? (
+          <p className="text-sm" style={{ color: 'var(--cl-muted)' }}>
+            {sec ? `${sec.title} de la boutique` : 'Packs de la boutique'} — photos, prix, couleurs, stock, livraison gratuite.
+          </p>
+        ) : (
+          <div>
+            <h1 className="text-2xl font-semibold tracking-tight" style={{ color: 'var(--cl-text)' }}>{cfg.title}</h1>
+            <p className="text-sm mt-1" style={{ color: 'var(--cl-muted)' }}>{cfg.intro}</p>
+          </div>
+        )}
         <div className="flex items-center gap-2">
           <button onClick={newPack} className="inline-flex items-center gap-1.5 rounded-lg bg-gray-900 px-3.5 py-2 text-sm font-medium text-white hover:bg-gray-800">
-            <Plus size={16} /> Nouveau pack
+            <Plus size={16} /> {newLabel}
           </button>
         </div>
       </div>
@@ -197,9 +290,21 @@ export function PacksEditor({ mode }: { mode: Mode }) {
           Changez ce que vous voulez puis « Enregistrer » — la boutique ne bougera pas.
         </p>
       )}
-      {source === 'file' && (
+      {source === 'file' && mode !== 'catalog' && (
         <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           Le serveur n'a pas répondu : liste chargée depuis le code du site. Enregistrer la remettra sur le serveur.
+        </p>
+      )}
+      {source === 'file' && mode === 'catalog' && (
+        <p className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          Le serveur n'a pas répondu : voici l'ancienne liste, pour regarder seulement. Enregistrer est bloqué (vos
+          derniers produits pourraient être effacés). <button onClick={load} className="underline">Recharger</button>
+        </p>
+      )}
+      {source === 'new' && (
+        <p className="mt-4 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
+          Première fois : voici les montres et bijoux du site. Au premier « Enregistrer », ils sont mis sur le serveur
+          et vous pourrez les changer ici.
         </p>
       )}
       {loadError && (
@@ -214,7 +319,7 @@ export function PacksEditor({ mode }: { mode: Mode }) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Chercher un pack…"
+            placeholder={searchLabel}
             className="w-full rounded-lg border border-gray-200 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 outline-none focus:border-gray-400"
           />
         </div>
@@ -247,14 +352,15 @@ export function PacksEditor({ mode }: { mode: Mode }) {
               key={p.id}
               p={p}
               delivery={delivery}
-              first={packs[0]?.id === p.id}
-              last={packs[packs.length - 1]?.id === p.id}
+              first={sectionList[0]?.id === p.id}
+              last={sectionList[sectionList.length - 1]?.id === p.id}
               onChange={(patch) => update(p.id, patch)}
               onEdit={() => setEditing(p)}
               onMove={(d) => move(p.id, d)}
               link={cfg.link(p.id)}
               linkTitle={cfg.linkTitle}
               copyLabel={mode === 'offres' ? 'Lien pub' : 'Lien'}
+              showFree={mode !== 'offres'}
               onCopied={() => flash(true, 'Lien copié')}
             />
           ))}
@@ -263,13 +369,13 @@ export function PacksEditor({ mode }: { mode: Mode }) {
             className="flex min-h-[220px] flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-300 text-gray-500 hover:border-gray-400 hover:text-gray-700"
           >
             <Plus size={28} />
-            <span className="text-sm font-medium">Ajouter un pack</span>
+            <span className="text-sm font-medium">{addLabel}</span>
           </button>
         </div>
       )}
 
       {dirty && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur lg:left-60">
+        <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-40 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur lg:bottom-0 lg:left-60">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
             <p className="text-sm text-gray-700">
               <b>{changes}</b> modification{changes > 1 ? 's' : ''} non enregistrée{changes > 1 ? 's' : ''}
@@ -291,9 +397,12 @@ export function PacksEditor({ mode }: { mode: Mode }) {
           pack={editing}
           isNew={!packs?.some((p) => p.id === editing.id)}
           delivery={delivery}
+          mode={mode}
+          section={section}
           onClose={() => setEditing(null)}
           onApply={applyEdit}
           onDelete={() => remove(editing.id)}
+          onDuplicate={duplicate}
         />
       )}
 
@@ -324,6 +433,7 @@ function clean(p: Pack): Pack {
   if (!out.packContents?.length) delete out.packContents
   if (!out.variants?.length) delete out.variants
   if (!out.isBestSeller) delete out.isBestSeller
+  if (out.freeShip !== true) delete out.freeShip
   return out
 }
 
@@ -340,8 +450,9 @@ function Remaining({ price, delivery }: { price: number; delivery: number }) {
 }
 
 function PackCard({
-  p, delivery, first, last, link, linkTitle, copyLabel, onChange, onEdit, onMove, onCopied,
+  p, delivery, first, last, link, linkTitle, copyLabel, showFree, onChange, onEdit, onMove, onCopied,
 }: {
+  showFree?: boolean
   p: Pack
   delivery: number
   first: boolean
@@ -356,12 +467,10 @@ function PackCard({
 }) {
   return (
     <div className={`overflow-hidden rounded-xl border bg-white ${p.inStock ? 'border-gray-200' : 'border-gray-200 opacity-60'}`}>
-      <div className="relative">
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-gray-100">
         {imageOf(p) ? (
-          <img src={imageOf(p)} alt="" className="aspect-[4/3] w-full object-cover" loading="lazy" />
-        ) : (
-          <div className="aspect-[4/3] w-full bg-gray-100" />
-        )}
+          <img src={imageOf(p)} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+        ) : null}
         <span className="absolute left-2 top-2 rounded-md bg-black/70 px-2 py-0.5 text-xs font-medium text-white">#{p.id}</span>
         {!p.inStock && <span className="absolute right-2 top-2 rounded-md bg-gray-900 px-2 py-0.5 text-xs font-medium text-white">Masqué</span>}
         <div className="absolute bottom-2 right-2 flex gap-1">
@@ -414,6 +523,11 @@ function PackCard({
             <span className="rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700">-{Math.round((1 - p.price / p.originalPrice) * 100)}%</span>
           ) : null}
         </div>
+        {showFree && (
+          <div className="mt-2.5">
+            <Toggle on={p.freeShip === true} onChange={(v) => onChange({ freeShip: v })} label="Livraison gratuite" />
+          </div>
+        )}
 
         <div className="mt-3 flex gap-2 border-t border-gray-100 pt-3">
           <button onClick={onEdit} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-gray-200 py-1.5 text-sm text-gray-700 hover:bg-gray-50">
@@ -496,31 +610,47 @@ function PhotoPicker({
 }
 
 function EditPack({
-  pack, isNew, delivery, onClose, onApply, onDelete,
+  pack, isNew, delivery, mode, section, onClose, onApply, onDelete, onDuplicate,
 }: {
   pack: Pack
   isNew: boolean
   delivery: number
+  mode: Mode
+  section?: Section
   onClose: () => void
   onApply: (p: Pack) => void
   onDelete: () => void
+  onDuplicate: (p: Pack) => void
 }) {
   const [p, setP] = useState<Pack>(pack)
   const [contents, setContents] = useState((pack.packContents ?? []).join('\n'))
   const [err, setErr] = useState('')
+  // « Dupliquer » opens the copy in this same window: reload the form when another pack is given.
+  useEffect(() => {
+    setP(pack)
+    setContents((pack.packContents ?? []).join('\n'))
+    setErr('')
+  }, [pack])
   const set = (patch: Partial<Pack>) => setP((x) => ({ ...x, ...patch }))
   const variants = p.variants ?? []
+  const isCatalog = mode === 'catalog'
+  const isBijou = isCatalog && section === 'bijoux'
+  const word = isCatalog ? (isBijou ? 'le bijou' : 'la montre') : 'le pack'
+  const title = isNew ? (isCatalog ? (isBijou ? 'Nouveau bijou' : 'Nouvelle montre') : 'Nouveau pack') : `Modifier ${word} #${p.id}`
+
+  // The form as a pack, or null (with the reason shown) when something is missing.
+  function checked(): Pack | null {
+    if (!p.name.trim()) { setErr('Donnez un nom.'); return null }
+    if (!(p.price > 0)) { setErr('Mettez un prix.'); return null }
+    if (!p.image && !variants.length) { setErr('Ajoutez au moins une photo.'); return null }
+    if (variants.some((v) => !v.image)) { setErr('Chaque couleur a besoin de sa photo.'); return null }
+    const packContents = isCatalog ? [] : contents.split('\n').map((x) => x.trim()).filter(Boolean)
+    return { ...p, name: p.name.trim(), packContents }
+  }
 
   function apply() {
-    if (!p.name.trim()) return setErr('Donnez un nom au pack.')
-    if (!(p.price > 0)) return setErr('Mettez un prix.')
-    if (!p.image && !variants.length) return setErr('Ajoutez au moins une photo.')
-    if (variants.some((v) => !v.image)) return setErr('Chaque couleur a besoin de sa photo.')
-    onApply({
-      ...p,
-      name: p.name.trim(),
-      packContents: contents.split('\n').map((x) => x.trim()).filter(Boolean),
-    })
+    const ok = checked()
+    if (ok) onApply(ok)
   }
 
   const field = 'mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-900 outline-none focus:border-gray-400'
@@ -529,7 +659,7 @@ function EditPack({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center sm:p-4" onClick={onClose}>
       <div onClick={(e) => e.stopPropagation()} className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-white sm:rounded-2xl">
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-gray-100 bg-white px-5 py-4">
-          <h2 className="font-semibold text-gray-900">{isNew ? 'Nouveau pack' : `Modifier le pack #${p.id}`}</h2>
+          <h2 className="font-semibold text-gray-900">{title}</h2>
           <button onClick={onClose} className="grid size-8 place-items-center rounded-full text-gray-500 hover:bg-gray-100"><X size={18} /></button>
         </div>
 
@@ -549,12 +679,24 @@ function EditPack({
           <div className="space-y-4">
             <label className="block text-xs font-medium text-gray-500">
               Nom (boutique)
-              <input value={p.name} onChange={(e) => set({ name: e.target.value })} placeholder="ex. pack15+boite" className={field} />
+              <input value={p.name} onChange={(e) => set({ name: e.target.value })} placeholder={isCatalog ? (isBijou ? 'ex. Bracelet trèfle doré' : 'ex. Montre dorée femme') : 'ex. pack15+boite'} className={field} />
             </label>
-            <label className="block text-xs font-medium text-gray-500">
-              Titre en arabe <span className="text-gray-400">(pages pub — optionnel)</span>
-              <input dir="rtl" value={p.titleAr ?? ''} onChange={(e) => set({ titleAr: e.target.value })} placeholder="باك ساعة مع الإكسسوارات" className={field} />
-            </label>
+            {isBijou && (
+              <label className="block text-xs font-medium text-gray-500">
+                Type
+                <select value={(p.category ?? 'bracelet').toLowerCase()} onChange={(e) => set({ category: e.target.value })} className={field}>
+                  {BIJOU_KINDS.map(([v, l]) => (
+                    <option key={v} value={v}>{l}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {!isCatalog && (
+              <label className="block text-xs font-medium text-gray-500">
+                Titre en arabe <span className="text-gray-400">(pages pub — optionnel)</span>
+                <input dir="rtl" value={p.titleAr ?? ''} onChange={(e) => set({ titleAr: e.target.value })} placeholder="باك ساعة مع الإكسسوارات" className={field} />
+              </label>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <label className="block text-xs font-medium text-gray-500">
                 Prix (DH)
@@ -570,10 +712,12 @@ function EditPack({
               Description
               <textarea value={p.description} onChange={(e) => set({ description: e.target.value })} rows={3} className={field} />
             </label>
-            <label className="block text-xs font-medium text-gray-500">
-              Contenu du pack <span className="text-gray-400">(une ligne par article — optionnel)</span>
-              <textarea value={contents} onChange={(e) => setContents(e.target.value)} rows={3} placeholder={'Montre dorée\nBracelet\nCollier'} className={field} />
-            </label>
+            {!isCatalog && (
+              <label className="block text-xs font-medium text-gray-500">
+                Contenu du pack <span className="text-gray-400">(une ligne par article — optionnel)</span>
+                <textarea value={contents} onChange={(e) => setContents(e.target.value)} rows={3} placeholder={'Montre dorée\nBracelet\nCollier'} className={field} />
+              </label>
+            )}
 
             <div>
               <p className="text-xs font-medium text-gray-500">Couleurs <span className="text-gray-400">(optionnel — une photo par couleur)</span></p>
@@ -627,22 +771,34 @@ function EditPack({
             <div className="flex flex-wrap gap-5">
               <Toggle on={p.inStock} onChange={(v) => set({ inStock: v })} label="En stock (visible)" />
               <Toggle on={!!p.isBestSeller} onChange={(v) => set({ isBestSeller: v })} label="Best seller" />
+              {mode !== 'offres' && (
+                <Toggle on={p.freeShip === true} onChange={(v) => set({ freeShip: v })} label="Livraison gratuite" />
+              )}
             </div>
           </div>
         </div>
 
         {err && <p className="mx-5 mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{err}</p>}
 
-        <div className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-gray-100 bg-white px-5 py-4">
-          {isNew ? <span /> : (
+        <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-gray-100 bg-white px-5 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <div className="flex items-center gap-4">
+            {!isNew && (
+              <button
+                onClick={() => { if (confirm(`Supprimer définitivement ${word} #${p.id} ? (Pour le cacher seulement, désactivez « En stock ».)`)) onDelete() }}
+                className="inline-flex items-center gap-1.5 text-sm text-red-600 hover:underline"
+              >
+                <Trash2 size={14} /> Supprimer
+              </button>
+            )}
             <button
-              onClick={() => { if (confirm(`Supprimer définitivement le pack #${p.id} ? (Pour le cacher seulement, désactivez « En stock ».)`)) onDelete() }}
-              className="inline-flex items-center gap-1.5 text-sm text-red-600 hover:underline"
+              onClick={() => { const ok = checked(); if (ok) onDuplicate(ok) }}
+              title="Garde les changements de ce pack, puis ouvre un nouveau pack avec les mêmes réglages et photos"
+              className="inline-flex items-center gap-1.5 text-sm text-gray-700 hover:underline"
             >
-              <Trash2 size={14} /> Supprimer
+              <CopyPlus size={14} /> Dupliquer
             </button>
-          )}
-          <div className="flex gap-2">
+          </div>
+          <div className="ml-auto flex gap-2">
             <button onClick={onClose} className="rounded-lg border border-gray-200 px-3.5 py-2 text-sm text-gray-600 hover:bg-gray-50">Annuler</button>
             <button onClick={apply} className="inline-flex items-center gap-1.5 rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-800">
               <Check size={16} /> {isNew ? 'Ajouter' : 'Valider'}

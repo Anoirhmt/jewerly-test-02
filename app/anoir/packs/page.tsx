@@ -1,6 +1,7 @@
-import { PacksEditor } from '@/components/admin/packs-editor'
+import { ProduitsAdmin } from '@/components/admin/produits-admin'
 
-// Shop packs: prices, stock, photos. Does not change the Facebook ad pages (those are at /anoir/offres).
-export default function PacksAdminPage() {
-  return <PacksEditor mode="shop" />
+// "Produits" (was "Packs & prix"): the stone bar Packs · Montres · Bijoux, then that list's editor.
+// Does not change the Facebook ad pages (those are at /anoir/offres).
+export default function ProduitsPage() {
+  return <ProduitsAdmin />
 }

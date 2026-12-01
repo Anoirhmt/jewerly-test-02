@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRef, useState } from "react"
+import { QuickOrder, type QuickOrderHandle } from "@/components/quick-order"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -50,9 +50,12 @@ const getColorHex = (name: string): string => {
 
 interface ProductDetailsProps {
   product: Product
+  // the page shows the product's OWN order form below (pack 211: SpecialPackForm, 199 DH delivery included):
+  // then no second form here, and "Acheter maintenant" goes to that one (reviewer 2026-12-01)
+  ownForm?: boolean
 }
 
-export function ProductDetails({ product }: ProductDetailsProps) {
+export function ProductDetails({ product, ownForm }: ProductDetailsProps) {
   const [quantity, setQuantity] = useState(1)
   const [activeImage, setActiveImage] = useState<string>(
     product.image ?? product.variants?.[0]?.image ?? "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAwIiBoZWlnaHQ9IjUwMCIgdmlld0JveD0iMCAwIDQwMCA1MDAiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHJlY3Qgd2lkdGg9IjQwMCIgaGVpZ2h0PSI1MDAiIGZpbGw9IiNGOEY4RjgiLz48L3N2Zz4="
@@ -61,16 +64,18 @@ export function ProductDetails({ product }: ProductDetailsProps) {
   const [isZoomed, setIsZoomed] = useState(false)
 
   const { addItem, items } = useCart()
-  const router = useRouter()
 
   const handleAddToCart = () => {
     addItem(product, { selectedColor, selectedImage: activeImage, quantity })
   }
 
-  const handleBuyNow = () => {
-    addItem(product, { selectedColor, selectedImage: activeImage, quantity })
-    router.push("/checkout")
-  }
+  // "Acheter maintenant" = the order form on this page (like Twins), no cart / checkout page (2026-12-01)
+  const orderRef = useRef<QuickOrderHandle>(null)
+  const handleBuyNow = () =>
+    ownForm
+      ? document.getElementById("achat-rapide")?.scrollIntoView({ behavior: "smooth", block: "start" })
+      : orderRef.current?.open()
+  const soldOut = !product.inStock || product.variants?.find((v) => v.color === selectedColor)?.inStock === false
 
   const discountPercentage = product.originalPrice
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
@@ -163,6 +168,11 @@ export function ProductDetails({ product }: ProductDetailsProps) {
                 <span className="text-xl text-black/20 line-through font-light tracking-luxury">{formatPrice(product.originalPrice)}</span>
               )}
             </div>
+            {product.freeShip === true && (
+              <p className="inline-flex items-center gap-2 bg-[#15110E] px-3 py-1.5 text-[10px] font-medium uppercase tracking-[0.25em] text-[#E3C892]">
+                Livraison gratuite
+              </p>
+            )}
 
             <div className="w-16 h-[1px] bg-black/10" />
           </div>
@@ -260,6 +270,10 @@ export function ProductDetails({ product }: ProductDetailsProps) {
                   Ajouter au panier
                 </Button>
               </div>
+
+              {!ownForm && (
+                <QuickOrder ref={orderRef} product={product} quantity={quantity} color={selectedColor} image={activeImage} disabled={soldOut} />
+              )}
             </div>
 
             <div className="w-16 h-[1px] bg-black/10" />

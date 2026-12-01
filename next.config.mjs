@@ -40,6 +40,15 @@ const nextConfig = {
     optimizeCss: true,
   },
   compress: true,
+  // Femme structure (2026-12-01): the old category pages now live under /femme (same lists, new look).
+  // Temporary (307) for the first weeks so a rollback is clean; switch to permanent: true once Anoir keeps it.
+  async redirects() {
+    return [
+      { source: '/packs', destination: '/femme', permanent: false },
+      { source: '/watches', destination: '/femme/montres', permanent: false },
+      { source: '/femme/packs', destination: '/femme', permanent: false },
+    ]
+  },
 }
 
 export default nextConfig

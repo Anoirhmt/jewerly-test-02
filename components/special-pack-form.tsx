@@ -148,7 +148,7 @@ export function SpecialPackForm({ product }: SpecialPackFormProps) {
   }
 
   return (
-    <Card className="w-full max-w-xl mx-auto mt-24 border-0 bg-white shadow-luxury overflow-hidden rounded-none">
+    <Card id="achat-rapide" className="w-full max-w-xl mx-auto mt-24 scroll-mt-28 border-0 bg-white shadow-luxury overflow-hidden rounded-none">
       <CardHeader className="p-10 pb-8 border-b border-gray-50 text-center">
         <span className="text-[10px] tracking-[0.5em] uppercase text-gray-400 mb-4 block">Achat Rapide</span>
         <CardTitle className="text-2xl font-serif font-medium text-black tracking-luxury uppercase">Commander ce Pack</CardTitle>

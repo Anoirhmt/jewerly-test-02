@@ -16,6 +16,9 @@ export interface Product {
   inStock: boolean
   isPack?: boolean
   isBestSeller?: boolean
+  // "Livraison gratuite" switched on in the dashboard (only a real true counts). The checkout never trusts this
+  // value from the cart: it asks /api/free-ship (live lists) instead.
+  freeShip?: boolean
   packContents?: string[]
   // New: optional color/image variants for the same product
   variants?: {

@@ -18,7 +18,23 @@ export function CheckoutForm() {
   const [promoCode, setPromoCode] = useState("")
   const [discount, setDiscount] = useState(0)
   const [flatDiscount, setFlatDiscount] = useState(0)
-  const [freeShipping, setFreeShipping] = useState(false)
+  const [freeShipping, setFreeShipping] = useState(false) // from a promo code
+  // "Livraison gratuite" products (live list from the dashboard). Anoir's rule (2026-12-01): delivery is free only
+  // when EVERY product in the cart has it; one normal product = normal delivery. No answer = normal delivery.
+  const [freeIds, setFreeIds] = useState<Set<number> | null>(null)
+  useEffect(() => {
+    let alive = true
+    fetch("/api/free-ship", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (alive && d && Array.isArray(d.free)) setFreeIds(new Set(d.free.filter((x: unknown) => typeof x === "number")))
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
+  const productsFree = !!freeIds && items.length > 0 && items.every((i) => freeIds.has(i.id))
   const [promoCodeFeedback, setPromoCodeFeedback] = useState<{ message: string; type: "success" | "error" } | null>(
     null,
   )
@@ -137,7 +153,7 @@ export function CheckoutForm() {
     // Prepare order details from cart items
     const orderDetails = items
       .map((item) => `${item.name}${(item as any).selectedColor ? ` [${(item as any).selectedColor}]` : ''} x${item.quantity} (${formatPrice(item.price * item.quantity)})`)
-      .join(" + ")
+      .join(" + ") + (productsFree ? " · LIVRAISON GRATUITE" : "") // the team sees it in the sheet (like Twins)
 
     const params = new URLSearchParams()
     params.append("nom et prenom", formData.fullName)
@@ -258,7 +274,7 @@ export function CheckoutForm() {
     }
   }, [formData.city, shippingRates])
 
-  const effectiveDelivery = freeShipping ? 0 : delivery
+  const effectiveDelivery = freeShipping || productsFree ? 0 : delivery
   const percentOff = subtotal * discount
   const fixedOff = flatDiscount
   const total = Math.max(0, subtotal + effectiveDelivery - percentOff - fixedOff)
@@ -337,7 +353,7 @@ export function CheckoutForm() {
               <p className="text-gray-500 mb-10 text-lg font-light">
                 Ajoutez des produits à votre panier pour continuer.
               </p>
-              <Link href="/products" className="block">
+              <Link href="/femme" className="block">
                 <Button className="w-full bg-black text-white px-8 py-4 text-[10px] tracking-[0.3em] rounded-none uppercase transition-all duration-500 hover:bg-gray-900">
                   VOIR LES PRODUITS
                 </Button>
@@ -539,7 +555,7 @@ export function CheckoutForm() {
                   <div className="flex justify-between text-[10px] tracking-luxury-lg uppercase text-black/40">
                     <span>Livraison</span>
                     <span className="font-medium text-[#9b5c5c]">
-                      {effectiveDelivery === 0 ? formatPrice(0) : formatPrice(effectiveDelivery)}
+                      {productsFree || freeShipping ? "Gratuite" : formatPrice(effectiveDelivery)}
                     </span>
                   </div>
                   <div className="flex justify-between items-end pt-8 border-t border-black/[0.03]">

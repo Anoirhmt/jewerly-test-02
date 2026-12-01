@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { packsProducts } from "@/data/packs-products"
 import { PACKS_TAG, PACKS_VPS, fetchVpsPacks } from "@/lib/packs"
+import { fetchVpsCatalogFull, fileCatalog } from "@/lib/catalog"
 import { requireAdmin, vpsAuth } from "@/lib/admin-session"
 
 // Dashboard (/anoir/packs) API. Needs the dashboard login; the VPS checks the admin password on every save.
@@ -9,8 +10,12 @@ import { requireAdmin, vpsAuth } from "@/lib/admin-session"
 export const dynamic = "force-dynamic"
 
 export async function GET() {
-  const packs = await fetchVpsPacks({ cache: "no-store" })
-  return NextResponse.json({ packs: packs ?? packsProducts, source: packs ? "vps" : "file" })
+  const [packs, full] = await Promise.all([fetchVpsPacks({ cache: "no-store" }), fetchVpsCatalogFull({ cache: "no-store" })])
+  // otherIds = numbers a NEW pack must not take: the montres/bijoux (or the old code list until the catalog exists)
+  // and the highest catalog number ever used (so a deleted montre's number is never reused by a pack either)
+  const catalog = full?.products
+  const otherIds = [...(Array.isArray(catalog) ? catalog : fileCatalog()).map((p) => p.id), full?.maxId ?? 0]
+  return NextResponse.json({ packs: packs ?? packsProducts, source: packs ? "vps" : "file", otherIds })
 }
 
 export async function POST(req: Request) {
@@ -35,7 +40,8 @@ export async function POST(req: Request) {
       revalidateTag(PACKS_TAG)
       revalidatePath("/offre/[id]", "page")
       revalidatePath("/offre")
-      revalidatePath("/packs")
+      revalidatePath("/femme") // the shop's packs page (old /packs redirects there)
+      revalidatePath("/femme/[cat]", "page") // circle photos + counts
     }
     return NextResponse.json(data, { status: r.status })
   } catch {

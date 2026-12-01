@@ -41,12 +41,19 @@ export function PackCard({ product }: PackCardProps) {
             sizes="(max-width: 640px) 50vw, 25vw"
           />
 
-          {/* Best Seller badge only */}
-          {product.isBestSeller && (
-            <div className="absolute top-3 left-3 z-10">
-              <span className="bg-black/70 backdrop-blur-sm text-[#c5a367] text-[6px] tracking-[0.3em] uppercase font-medium px-2.5 py-1">
-                Best Seller
+          {/* Best Seller + Livraison gratuite (switched on per product in the dashboard) */}
+          {(product.isBestSeller || product.freeShip === true) && (
+            <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1.5">
+              {product.isBestSeller && (
+                <span className="bg-black/70 backdrop-blur-sm text-[#c5a367] text-[6px] tracking-[0.3em] uppercase font-medium px-2.5 py-1">
+                  Best Seller
+                </span>
+              )}
+              {product.freeShip === true && (
+                <span className="bg-[#15110E]/80 backdrop-blur-sm text-[#E3C892] text-[6px] tracking-[0.3em] uppercase font-medium px-2.5 py-1">
+                Livraison gratuite
               </span>
+              )}
             </div>
           )}
 

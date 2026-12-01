@@ -2,8 +2,7 @@ import { MetadataRoute } from 'next'
 import { articles } from '@/lib/blog-articles'
 import { cities } from '@/lib/cities'
 import { products } from '@/data/products'
-import { managementProducts } from '@/data/watche-products'
-import { collectionProducts } from '@/data/collection-products'
+import { getCatalog } from '@/lib/catalog'
 import { getPacks } from '@/lib/packs'
 
 // Rebuilt once a day so new packs show up without a redeploy
@@ -15,9 +14,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     const main = [
         { url: `${baseUrl}`,                            lastModified: now, changeFrequency: 'daily'   as const, priority: 1.0 },
-        { url: `${baseUrl}/products`,                   lastModified: now, changeFrequency: 'daily'   as const, priority: 0.9 },
-        { url: `${baseUrl}/packs`,                      lastModified: now, changeFrequency: 'weekly'  as const, priority: 0.9 },
-        { url: `${baseUrl}/watches`,                    lastModified: now, changeFrequency: 'weekly'  as const, priority: 0.9 },
+        { url: `${baseUrl}/femme`,                      lastModified: now, changeFrequency: 'daily'   as const, priority: 0.9 },
+        { url: `${baseUrl}/femme/montres`,              lastModified: now, changeFrequency: 'weekly'  as const, priority: 0.9 },
+        { url: `${baseUrl}/femme/bijoux`,               lastModified: now, changeFrequency: 'weekly'  as const, priority: 0.9 },
         { url: `${baseUrl}/blog`,                       lastModified: now, changeFrequency: 'weekly'  as const, priority: 0.8 },
         { url: `${baseUrl}/faq`,                        lastModified: now, changeFrequency: 'monthly' as const, priority: 0.7 },
         { url: `${baseUrl}/conditions-utilisation`,     lastModified: now, changeFrequency: 'yearly'  as const, priority: 0.2 },
@@ -40,9 +39,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.8,
     }))
 
-    const all = [...managementProducts, ...(await getPacks()), ...collectionProducts, ...products]
+    const all = [...(await getCatalog()), ...(await getPacks()), ...products]
     const productPages = all
-        .filter((p, i) => p.name && all.findIndex(q => q.id === p.id) === i)
+        .filter((p, i) => p.name && p.inStock !== false && all.findIndex(q => q.id === p.id) === i) // hidden (Masqué) left out
         .map(p => ({
             url: `${baseUrl}/products/${p.id}`,
             lastModified: now,

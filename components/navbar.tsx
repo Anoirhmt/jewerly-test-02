@@ -45,9 +45,8 @@ export function Navbar() {
 
   const navLinks = [
     { name: "Accueil", href: "/" },
-    { name: "Collection", href: "/products" },
-    { name: "Montres", href: "/watches" },
-    { name: "Packs", href: "/packs" },
+    // the categories (Packs, Montres, Bijoux) are chosen inside /femme (the "Facettes" stone bar)
+    { name: "Femme", href: "/femme" },
   ]
 
   return (
@@ -108,7 +107,7 @@ export function Navbar() {
           {!isSpecialPage && (
             <div className="hidden md:flex flex-1 items-center space-x-10">
               {navLinks.map((link) => {
-                const isActive = pathname === link.href
+                const isActive = link.href === "/" ? pathname === "/" : pathname.startsWith(link.href)
                 return (
                   <Link
                     key={link.name}
@@ -223,7 +222,7 @@ export function Navbar() {
               {/* Full-size touch links */}
               <nav className="flex flex-col py-2">
                 {navLinks.map((link, i) => {
-                  const isActive = pathname === link.href
+                  const isActive = link.href === "/" ? pathname === "/" : pathname.startsWith(link.href)
                   return (
                     <motion.div
                       key={link.name}

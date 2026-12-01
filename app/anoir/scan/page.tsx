@@ -92,7 +92,7 @@ export default function ScanPage() {
   }
 
   return (
-    <div className="font-sans min-h-screen bg-gray-50 flex flex-col">
+    <div className="font-sans min-h-screen flex flex-col">
       <div className="bg-white border-b border-gray-200 px-4 py-4 flex items-center gap-3 sticky top-0 z-10">
         <Link href="/anoir/retours" className="text-blue-600 hover:text-blue-700">
           <ArrowLeft size={22} />

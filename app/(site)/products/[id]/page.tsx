@@ -1,8 +1,7 @@
 import { ProductDetails } from "@/components/product-details"
 import { RelatedProducts } from "@/components/related-products"
 import { products } from "@/data/products"
-import { managementProducts } from "@/data/watche-products"
-import { collectionProducts } from "@/data/collection-products"
+import { BIJOUX_CATS, getCatalog } from "@/lib/catalog"
 import { getPacks } from "@/lib/packs"
 import { notFound } from "next/navigation"
 import { SpecialPackForm } from "@/components/special-pack-form"
@@ -10,9 +9,11 @@ import type { Metadata } from "next"
 
 const SITE_URL = "https://www.elarain.store"
 
+// packs (VPS packs list) + catalog (VPS montres/bijoux list, edited at /anoir/packs ("Produits")). Ids never overlap: the VPS
+// refuses a save that would reuse an id of the other list.
 async function allProducts() {
-  const packsProducts = await getPacks()
-  return { packsProducts, merged: [...managementProducts, ...packsProducts, ...collectionProducts, ...products].filter(p => p.name) }
+  const [packsProducts, catalog] = await Promise.all([getPacks(), getCatalog()])
+  return { packsProducts, catalog, merged: [...catalog, ...packsProducts, ...products].filter(p => p.name) }
 }
 
 function absolute(url?: string) {
@@ -52,19 +53,19 @@ interface ProductPageProps {
 
 export default async function ProductPage({ params }: ProductPageProps) {
   const idParam = params.id
-  const { packsProducts, merged: mergedProducts } = await allProducts()
+  const { packsProducts, catalog, merged: mergedProducts } = await allProducts()
 
   let product: any | undefined = mergedProducts.find((p) => p.id.toString() === idParam)
   let relatedProductsSource: any[] = mergedProducts
 
   if (product) {
-    if (packsProducts.some((p) => p.id.toString() === product.id.toString())) {
-      relatedProductsSource = packsProducts.filter((p) => p.name)
-    } else if (collectionProducts.some((p) => p.id.toString() === product.id.toString())) {
-      relatedProductsSource = collectionProducts.filter((p) => p.name)
-    } else if (managementProducts.some((p) => p.id.toString() === product.id.toString())) {
-      relatedProductsSource = managementProducts.filter((p) => p.name)
-    }
+    // related = same family (packs / bijoux / montres), only products shown in the shop
+    const family = (p: any) =>
+      packsProducts.some((x) => x.id === p.id) ? "pack" : BIJOUX_CATS.includes(String(p.category ?? "").toLowerCase()) ? "bijou" : "montre"
+    const mine = family(product)
+    relatedProductsSource = (mine === "pack" ? packsProducts : catalog).filter(
+      (p) => p.name && p.inStock !== false && family(p) === mine,
+    )
   }
 
   if (!product) {
@@ -96,7 +97,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
     <div className="bg-white min-h-screen pt-16 md:pt-20">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <div className="w-full px-6">
-        <ProductDetails product={product} />
+        <ProductDetails product={product} ownForm={product.id === 211} />
         {product.id === 211 ? (
           <SpecialPackForm product={product} />
         ) : (

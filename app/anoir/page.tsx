@@ -1,7 +1,8 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { Package, Eye, EyeOff, Lock } from 'lucide-react'
+import { Eye, EyeOff, Lock } from 'lucide-react'
+import { PasskeyLogin } from '@/components/admin/passkey-login'
 
 export default function AdminLoginPage() {
   const router = useRouter()
@@ -24,6 +25,8 @@ export default function AdminLoginPage() {
     return () => clearInterval(t)
   }, [lockedSeconds])
 
+  const goIn = () => router.replace('/anoir/dashboard')
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     if (loading || lockedSeconds > 0) return
@@ -41,7 +44,7 @@ export default function AdminLoginPage() {
       const data = await res.json()
 
       if (data.success) {
-        router.push('/anoir/dashboard')
+        goIn()
         return
       }
 
@@ -68,100 +71,70 @@ export default function AdminLoginPage() {
   const seconds = lockedSeconds % 60
 
   return (
-    <>
-      <style>{`
-        @keyframes shake {
-          0%, 100% { transform: translateX(0); }
-          15% { transform: translateX(-6px); }
-          30% { transform: translateX(6px); }
-          45% { transform: translateX(-4px); }
-          60% { transform: translateX(4px); }
-          75% { transform: translateX(-2px); }
-          90% { transform: translateX(2px); }
-        }
-        .shake { animation: shake 0.6s ease-in-out; }
-      `}</style>
-      <div
-        className="min-h-screen flex items-center justify-center p-4 font-sans"
-        style={{
-          backgroundColor: '#1a1a2e',
-          backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px)',
-          backgroundSize: '28px 28px',
-        }}
-      >
-        <div className={`bg-white rounded-2xl p-8 w-full max-w-sm shadow-2xl ${shake ? 'shake' : ''}`}>
-          <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-4" style={{ backgroundColor: '#1a1a2e' }}>
-              {isLocked ? <Lock size={26} className="text-red-400" /> : <Package size={26} className="text-white" />}
-            </div>
-            <h1 className="text-xl font-bold text-zinc-900">ELARAIN</h1>
-            <p className="text-sm text-zinc-400 mt-0.5">Operations</p>
+    <div className="ea-login">
+      <div className={`ea-login-card ${shake ? 'ea-shake' : ''}`}>
+        <div className="text-center mb-7">
+          <div className="ea-logo mx-auto mb-4" style={{ width: 56, height: 56, borderRadius: 18, fontSize: 24 }}>
+            {isLocked ? <Lock size={24} /> : 'E'}
           </div>
+          <h1 className="text-[22px] font-bold tracking-tight" style={{ color: 'var(--ea-text)' }}>Elarain Admin</h1>
+          <p className="text-sm mt-1" style={{ color: 'var(--ea-muted)' }}>Commandes, retours et packs</p>
+        </div>
 
-          {isLocked ? (
-            <div className="text-center space-y-4">
-              <div className="bg-red-50 border border-red-200 rounded-xl p-4">
-                <p className="text-sm font-semibold text-red-700">Accès bloqué</p>
-                <p className="text-xs text-red-500 mt-1">Trop de tentatives incorrectes</p>
-              </div>
-              <div className="text-4xl font-bold text-zinc-900 tabular-nums">
-                {String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
-              </div>
-              <p className="text-xs text-zinc-400">
-                Réessayez dans {minutes > 0 ? `${minutes} min ${seconds}s` : `${seconds}s`}
-              </p>
+        {isLocked ? (
+          <div className="text-center space-y-4">
+            <div className="ea-note err">
+              <b>Accès bloqué</b> — trop de tentatives incorrectes
             </div>
-          ) : (
-            <form onSubmit={handleLogin} className="space-y-4">
-              <div>
-                <label className="block text-sm font-semibold text-zinc-700 mb-1.5">
-                  Mot de passe
-                </label>
-                <div className="relative">
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    value={password}
-                    onChange={e => { setPassword(e.target.value); setError('') }}
-                    className={`w-full px-4 py-2.5 pr-11 border rounded-lg text-sm outline-none transition-all ${
-                      error
-                        ? 'border-red-400 bg-red-50 focus:ring-2 focus:ring-red-300'
-                        : 'border-gray-200 focus:ring-2 focus:ring-zinc-900'
-                    }`}
-                    placeholder="••••••••"
-                    autoFocus
-                    disabled={loading}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(v => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                    tabIndex={-1}
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-                {error && <p className="text-xs text-red-500 mt-1.5 font-medium">{error}</p>}
+            <div className="text-4xl font-bold tabular-nums" style={{ color: 'var(--ea-text)' }}>
+              {String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
+            </div>
+            <p className="text-xs" style={{ color: 'var(--ea-subtle)' }}>
+              Réessayez dans {minutes > 0 ? `${minutes} min ${seconds}s` : `${seconds}s`}
+            </p>
+          </div>
+        ) : (
+          <>
+            <PasskeyLogin onDone={goIn} />
+            <form onSubmit={handleLogin} className="space-y-3">
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={e => { setPassword(e.target.value); setError('') }}
+                  className="ea-input pr-12"
+                  style={error ? { borderColor: '#F04438' } : undefined}
+                  placeholder="Mot de passe"
+                  aria-label="Mot de passe"
+                  autoComplete="current-password"
+                  disabled={loading}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(v => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2"
+                  style={{ color: 'var(--ea-subtle)' }}
+                  tabIndex={-1}
+                  aria-label={showPassword ? 'Cacher' : 'Afficher'}
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
               </div>
+              {error && <p className="text-[13px] text-red-600 font-medium">{error}</p>}
 
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-2.5 rounded-lg text-sm font-semibold text-white transition-all hover:opacity-90 active:scale-[0.98] disabled:opacity-60 flex items-center justify-center gap-2"
-                style={{ backgroundColor: '#1a1a2e' }}
-              >
+              <button type="submit" disabled={loading || !password} className="ea-btn w-full" style={{ height: 50, background: '#14141B', color: '#fff', border: 0 }}>
                 {loading
-                  ? <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />Vérification...</>
-                  : 'Se connecter'
-                }
+                  ? <><span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />Vérification…</>
+                  : 'Se connecter'}
               </button>
             </form>
-          )}
+          </>
+        )}
 
-          <p className="text-center text-xs text-zinc-400 mt-6">
-            Accès réservé à l&apos;administrateur
-          </p>
-        </div>
+        <p className="text-center text-xs mt-6" style={{ color: 'var(--ea-subtle)' }}>
+          Accès réservé à l&apos;administrateur
+        </p>
       </div>
-    </>
+    </div>
   )
 }

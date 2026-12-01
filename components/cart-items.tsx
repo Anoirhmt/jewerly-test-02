@@ -20,7 +20,7 @@ export function CartItems() {
       <div className="bg-white p-12 text-center shadow-luxury">
         <h2 className="text-2xl font-serif font-medium mb-4 tracking-luxury uppercase">Votre panier est vide</h2>
         <p className="text-gray-400 mb-8 font-light tracking-widest uppercase text-xs">Découvrez nos collections exclusives</p>
-        <Link href="/products">
+        <Link href="/femme">
           <Button className="bg-black text-white px-8 py-6 text-[10px] tracking-[0.3em] rounded-none uppercase transition-all duration-500 hover:bg-gray-900">
             Voir les produits
           </Button>

@@ -64,7 +64,12 @@ export function ProductCard({ product }: ProductCardProps) {
             transition-all duration-700" />
 
           {/* Badges */}
-          <div className="absolute top-3 left-3 z-10 flex flex-col gap-1.5">
+          <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1.5">
+            {product.freeShip === true && (
+              <span className="bg-[#15110E]/80 backdrop-blur-sm text-[#E3C892] text-[6px] tracking-[0.3em] uppercase font-medium px-2.5 py-1">
+                Livraison gratuite
+              </span>
+            )}
             {product.isBestSeller && (
               <span className="bg-black/65 backdrop-blur-sm text-[#c5a367] text-[6px] tracking-[0.35em] uppercase font-medium px-2.5 py-1">
                 Best Seller

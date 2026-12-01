@@ -15,7 +15,7 @@ export function ProductGrid({ products, showNavCards = false }: ProductGridProps
         <>
           {/* Packs nav card — full width on mobile */}
           <NavCard
-            href="/packs"
+            href="/femme"
             src="/Yourtext.png"
             alt="Voir les packs"
             label="Packs Exclusifs"
@@ -24,7 +24,7 @@ export function ProductGrid({ products, showNavCards = false }: ProductGridProps
 
           {/* Collection nav card */}
           <NavCard
-            href="/products"
+            href="/femme/bijoux"
             src="https://raw.githubusercontent.com/omarhmt08/my-first-image/main/PinDown.io_%40jussttagiirl_1758252111%20(1).jpg"
             alt="Notre collection"
             label="Collection Bijoux"
@@ -33,7 +33,7 @@ export function ProductGrid({ products, showNavCards = false }: ProductGridProps
 
           {/* Watches nav card */}
           <NavCard
-            href="/watches"
+            href="/femme/montres"
             src="/Yourtext (1).png"
             alt="Nos montres"
             label="Montre Pour Femme"
