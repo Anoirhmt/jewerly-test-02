@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server'
+import { vpsAuth } from '@/lib/admin-session'
 
 const VPS = 'http://195.201.96.39:5000'
 
-// The key that proves to the VPS that the request comes from this website. It lives ONLY in Vercel's private
-// settings (Environment Variable ORDER_CONFIRM_TOKEN) — never in this public code (rotated 2026-12-01: the old value
-// was visible on GitHub). Without it no confirmation is asked; the order itself (Google Sheet) is not affected.
+// Proof for the VPS that the request comes from this website: the dashboard's admin password, which only exists in
+// Vercel's private settings (VPS_ADMIN_PASSWORD, already used by /anoir) — never in this public code. The old
+// order key that was visible on GitHub is refused by the VPS since 2026-12-01. ORDER_CONFIRM_TOKEN (optional, private)
+// is still sent when set. Without any of them no confirmation is asked; the order itself (Google Sheet) is not affected.
 const TOKEN = (process.env.ORDER_CONFIRM_TOKEN || '').trim()
+const HAS_ADMIN = (process.env.VPS_ADMIN_PASSWORD || '').length > 0
 
 export const maxDuration = 30
 
@@ -47,8 +50,8 @@ function clean(body: Record<string, unknown>) {
 }
 
 export async function POST(req: Request) {
-  if (TOKEN.length < 32) {
-    console.error('[whatsapp-confirm] ORDER_CONFIRM_TOKEN is not set on Vercel')
+  if (!HAS_ADMIN && TOKEN.length < 32) {
+    console.error('[whatsapp-confirm] neither VPS_ADMIN_PASSWORD nor ORDER_CONFIRM_TOKEN is set on Vercel')
     return NextResponse.json({ ok: false, error: 'not-configured' }, { status: 503 })
   }
   let body: Record<string, unknown>
@@ -65,8 +68,9 @@ export async function POST(req: Request) {
     const res = await fetch(`${VPS}/api/order-confirm`, {
       method: 'POST',
       headers: {
-        'Content-Type':  'application/json',
-        'X-Order-Token': TOKEN,
+        'Content-Type': 'application/json',
+        ...(HAS_ADMIN ? { Authorization: vpsAuth() } : {}),
+        ...(TOKEN.length >= 32 ? { 'X-Order-Token': TOKEN } : {}),
       },
       body: JSON.stringify(data),
       signal: AbortSignal.timeout(20000),
