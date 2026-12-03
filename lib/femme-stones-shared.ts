@@ -9,9 +9,11 @@ export const DEFAULT_LEAD: Record<BuiltinKey, string> = {
   montres: "Des montres femme dorées, argentées ou avec strass, pour chaque style.",
   bijoux: "Bracelets et colliers pour sublimer chaque tenue.",
 }
+// Packs + Montres circle photos (2026-12-03, Anoir): crops of his old home cards (public/Yourtext.png,
+// "Yourtext (1).png") without their text. Used until another photo is chosen in the dashboard.
 export const DEFAULT_STONES: Stone[] = [
-  { key: "packs", title: "Packs", img: "", lead: "" },
-  { key: "montres", title: "Montres", img: "", lead: "" },
+  { key: "packs", title: "Packs", img: "/femme-packs.webp", lead: "" },
+  { key: "montres", title: "Montres", img: "/femme-montres.webp", lead: "" },
   { key: "bijoux", title: "Bijoux", img: "", lead: "" },
 ]
 export const STONE_KEY_RE = /^[a-z][a-z0-9-]{1,29}$/
