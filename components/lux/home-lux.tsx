@@ -265,14 +265,14 @@ export function LuxFemmeCard({ img }: { img: string }) {
           href="/femme"
           className="group relative block overflow-hidden rounded-[28px] border border-[#C8A46B]/30 bg-[#15110E] shadow-[0_40px_90px_-50px_rgba(21,17,14,.7)]"
         >
-          <div className="relative aspect-[4/5] w-full sm:aspect-[16/9] lg:aspect-[16/8]">{/* 2026-12-03: taller on computers so Anoir's portrait photo isn't cut to a strip */}
+          <div className="relative aspect-[4/5] w-full sm:aspect-[16/9] md:aspect-[21/9]">
             <Image
               src={img}
               alt="Elarain Femme — packs, montres et bijoux"
               fill
               sizes="(max-width: 768px) 92vw, 1100px"
               className="object-cover transition-transform [transition-duration:1400ms] ease-out group-hover:scale-[1.04]"
-              style={{ objectPosition: "center 58%" }} /* wide desktop crop keeps the pendant + necklaces */
+              style={{ objectPosition: "center 40%" }}
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#15110E]/90 via-[#15110E]/25 to-transparent md:bg-gradient-to-r md:from-[#15110E]/85 md:via-[#15110E]/35" />
             <div className="absolute inset-x-0 bottom-0 p-7 text-[#F4EDE3] md:inset-y-0 md:left-0 md:right-auto md:flex md:max-w-[460px] md:flex-col md:justify-center md:p-14">

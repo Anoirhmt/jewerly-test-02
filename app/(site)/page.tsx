@@ -6,7 +6,7 @@ export default function HomePage() {
   return (
     <main className="bg-[#FBF8F3] text-black">
       <LuxHero />
-      <LuxFemmeCard img="/femme-card.webp" />{/* Anoir's photo 2026-12-03, fixed (not editable in the admin) */}
+      <LuxFemmeCard img="/pack209_new.jpg" />
     </main>
   );
 }
