@@ -4,6 +4,8 @@ import { cities } from '@/lib/cities'
 import { products } from '@/data/products'
 import { getCatalog } from '@/lib/catalog'
 import { getPacks } from '@/lib/packs'
+import { femmeCircles, femmeData } from '@/lib/femme'
+import { isBuiltin } from '@/lib/femme-stones'
 
 // Rebuilt once a day so new packs show up without a redeploy
 export const revalidate = 86400
@@ -49,5 +51,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             priority: 0.8,
         }))
 
-    return [...main, ...productPages, ...blogPages, ...cityPages]
+    // extra Femme stones added in the dashboard (only the ones with products: empty ones are hidden on the shop)
+    const stonePages = femmeCircles(await femmeData())
+        .filter(c => !isBuiltin(c.key))
+        .map(c => ({ url: `${baseUrl}${c.href}`, lastModified: now, changeFrequency: 'weekly' as const, priority: 0.8 }))
+
+    return [...main, ...stonePages, ...productPages, ...blogPages, ...cityPages]
 }

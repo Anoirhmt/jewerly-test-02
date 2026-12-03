@@ -3,6 +3,8 @@ import { RelatedProducts } from "@/components/related-products"
 import { products } from "@/data/products"
 import { BIJOUX_CATS, getCatalog } from "@/lib/catalog"
 import { getPacks } from "@/lib/packs"
+import { getStones } from "@/lib/femme-stones"
+import { stoneOf } from "@/lib/femme"
 import { notFound } from "next/navigation"
 import { SpecialPackForm } from "@/components/special-pack-form"
 import type { Metadata } from "next"
@@ -11,8 +13,14 @@ const SITE_URL = "https://www.elarain.store"
 
 // packs (VPS packs list) + catalog (VPS montres/bijoux list, edited at /anoir/packs ("Produits")). Ids never overlap: the VPS
 // refuses a save that would reuse an id of the other list.
+// A catalog product in an extra Femme stone (2026-12-03) shows that stone's name as its little category word
+// (stoneTitle, also used for its Google title) and its related products come from the same stone.
 async function allProducts() {
-  const [packsProducts, catalog] = await Promise.all([getPacks(), getCatalog()])
+  const [packsProducts, catalogRaw, stones] = await Promise.all([getPacks(), getCatalog(), getStones()])
+  const catalog = catalogRaw.map((p) => {
+    const st = stoneOf(p, stones)
+    return st ? { ...p, category: st.title, stoneKey: st.key, stoneTitle: st.title } : p
+  })
   return { packsProducts, catalog, merged: [...catalog, ...packsProducts, ...products].filter(p => p.name) }
 }
 
@@ -23,6 +31,7 @@ function absolute(url?: string) {
 
 // Category word Google should see next to the product name
 function kind(p: any): string {
+  if (p.stoneTitle) return `${p.stoneTitle} femme`
   if (p.isPack || p.category === "pack") return "Pack cadeau femme"
   if (p.category === "watch") return "Montre femme"
   if (p.category === "bracelet") return "Bracelet femme"
@@ -61,7 +70,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   if (product) {
     // related = same family (packs / bijoux / montres), only products shown in the shop
     const family = (p: any) =>
-      packsProducts.some((x) => x.id === p.id) ? "pack" : BIJOUX_CATS.includes(String(p.category ?? "").toLowerCase()) ? "bijou" : "montre"
+      packsProducts.some((x) => x.id === p.id) ? "pack" : p.stoneKey ? `stone:${p.stoneKey}` : BIJOUX_CATS.includes(String(p.category ?? "").toLowerCase()) ? "bijou" : "montre"
     const mine = family(product)
     relatedProductsSource = (mine === "pack" ? packsProducts : catalog).filter(
       (p) => p.name && p.inStock !== false && family(p) === mine,

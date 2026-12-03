@@ -14,13 +14,17 @@ import { shrinkImage } from '@/lib/shrink-image'
 // - "offres"  (/anoir/offres): the Facebook ad pages (/offre) only — ad prices never touch the shop.
 // "Livraison gratuite" (freeShip) per product in shop + catalog modes (never on the ad pages: always free there).
 
-type Pack = Product
+// stone = an extra stone of the Femme page (2026-12-03): the product shows there instead of Montres / Bijoux
+type Pack = Product & { stone?: string }
 export type Mode = 'shop' | 'offres' | 'catalog'
-export type Section = 'montres' | 'bijoux'
+// 'montres' | 'bijoux' or the key of an extra stone made in « Produits » (2026-12-03)
+export type Section = string
+export type ExtraStone = { key: string; title: string }
 const SECTIONS = {
   montres: { title: 'Montres', cats: ['watch'], newCat: 'watch' },
   bijoux: { title: 'Bijoux', cats: ['bracelet', 'collier', 'bague', 'boucles', 'parure', 'accessoire'], newCat: 'bracelet' },
 } as const
+const ALL_KINDS = (): [string, string][] => [['watch', 'Montre'], ...BIJOU_KINDS]
 const BIJOU_KINDS: [string, string][] = [
   ['bracelet', 'Bracelet'], ['collier', 'Collier'], ['bague', 'Bague'], ['boucles', "Boucles d'oreilles"], ['parure', 'Parure'], ['accessoire', 'Accessoire'],
 ]
@@ -82,20 +86,24 @@ function store(key: string, value?: string) {
 }
 
 export function PacksEditor({
-  mode, section, embedded, onDirty, onSaved,
+  mode, section, extras = [], embedded, onDirty, onSaved,
 }: {
   mode: Mode
   section?: Section
+  extras?: ExtraStone[] // the extra stones (catalog mode): their products are not shown in Montres / Bijoux
   embedded?: boolean
   onDirty?: (dirty: boolean) => void
   onSaved?: () => void
 }) {
   const cfg = MODES[mode]
-  const sec = mode === 'catalog' ? SECTIONS[section ?? 'montres'] : null
-  const noun: 'pack' | 'bijou' | 'montre' = mode === 'catalog' ? (section === 'bijoux' ? 'bijou' : 'montre') : 'pack'
-  const newLabel = noun === 'pack' ? 'Nouveau pack' : noun === 'bijou' ? 'Nouveau bijou' : 'Nouvelle montre'
-  const addLabel = noun === 'pack' ? 'Ajouter un pack' : noun === 'bijou' ? 'Ajouter un bijou' : 'Ajouter une montre'
-  const searchLabel = noun === 'pack' ? 'Chercher un pack…' : noun === 'bijou' ? 'Chercher un bijou…' : 'Chercher une montre…'
+  const extra = mode === 'catalog' ? extras.find((x) => x.key === section) : undefined
+  const sec: { title: string; cats: readonly string[]; newCat: string } | null =
+    mode !== 'catalog' ? null : extra ? { title: extra.title, cats: [], newCat: 'accessoire' } : SECTIONS[section === 'bijoux' ? 'bijoux' : 'montres']
+  const extraKeys = extras.map((x) => x.key)
+  const noun: 'pack' | 'bijou' | 'montre' | 'produit' = mode === 'catalog' ? (extra ? 'produit' : section === 'bijoux' ? 'bijou' : 'montre') : 'pack'
+  const newLabel = { pack: 'Nouveau pack', bijou: 'Nouveau bijou', montre: 'Nouvelle montre', produit: 'Nouveau produit' }[noun]
+  const addLabel = { pack: 'Ajouter un pack', bijou: 'Ajouter un bijou', montre: 'Ajouter une montre', produit: 'Ajouter un produit' }[noun]
+  const searchLabel = { pack: 'Chercher un pack…', bijou: 'Chercher un bijou…', montre: 'Chercher une montre…', produit: 'Chercher un produit…' }[noun]
   const DELIVERY_KEY = cfg.deliveryKey
   const [packs, setPacks] = useState<Pack[] | null>(null)
   const [saved, setSaved] = useState<string>('')
@@ -166,7 +174,9 @@ export function PacksEditor({
     setPacks((list) => list && list.map((p) => (p.id === id ? clean({ ...p, ...patch }) : p)))
 
   // In Montres / Bijoux the list holds both: ↑ ↓ swap with the next product OF THE SAME STONE.
-  const inSection = (p: Pack) => !sec || (sec.cats as readonly string[]).includes((p.category ?? '').toLowerCase())
+  // Extra stone: its own products (field stone). Montres / Bijoux: by type, minus the products sitting in an extra stone.
+  const inSection = (p: Pack) =>
+    !sec || (extra ? p.stone === extra.key : sec.cats.includes((p.category ?? '').toLowerCase()) && !(p.stone && extraKeys.includes(p.stone)))
   function move(id: number, dir: -1 | 1) {
     setPacks((list) => {
       if (!list) return list
@@ -191,7 +201,7 @@ export function PacksEditor({
     const id = nextId()
     setEditing(
       sec
-        ? { id, name: '', description: '', price: 99, category: sec.newCat, rating: 4.8, reviews: 0, inStock: true, isPack: false }
+        ? { id, name: '', description: '', price: 99, category: sec.newCat, rating: 4.8, reviews: 0, inStock: true, isPack: false, ...(extra ? { stone: extra.key } : {}) }
         : { id, name: '', description: '', price: 199, category: 'pack', rating: 4.8, reviews: 0, inStock: true, isPack: true },
     )
   }
@@ -399,6 +409,7 @@ export function PacksEditor({
           delivery={delivery}
           mode={mode}
           section={section}
+          extras={extras}
           onClose={() => setEditing(null)}
           onApply={applyEdit}
           onDelete={() => remove(editing.id)}
@@ -560,7 +571,7 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
   )
 }
 
-function PhotoPicker({
+export function PhotoPicker({
   value, onChange, label, small,
 }: {
   value: string | undefined
@@ -610,13 +621,14 @@ function PhotoPicker({
 }
 
 function EditPack({
-  pack, isNew, delivery, mode, section, onClose, onApply, onDelete, onDuplicate,
+  pack, isNew, delivery, mode, section, extras = [], onClose, onApply, onDelete, onDuplicate,
 }: {
   pack: Pack
   isNew: boolean
   delivery: number
   mode: Mode
   section?: Section
+  extras?: ExtraStone[]
   onClose: () => void
   onApply: (p: Pack) => void
   onDelete: () => void
@@ -634,9 +646,17 @@ function EditPack({
   const set = (patch: Partial<Pack>) => setP((x) => ({ ...x, ...patch }))
   const variants = p.variants ?? []
   const isCatalog = mode === 'catalog'
-  const isBijou = isCatalog && section === 'bijoux'
-  const word = isCatalog ? (isBijou ? 'le bijou' : 'la montre') : 'le pack'
-  const title = isNew ? (isCatalog ? (isBijou ? 'Nouveau bijou' : 'Nouvelle montre') : 'Nouveau pack') : `Modifier ${word} #${p.id}`
+  const inExtra = isCatalog && extras.some((x) => x.key === section)
+  const isBijou = isCatalog && (section === 'bijoux' || inExtra)
+  const word = isCatalog ? (inExtra ? 'le produit' : isBijou ? 'le bijou' : 'la montre') : 'le pack'
+  const title = isNew ? (isCatalog ? (inExtra ? 'Nouveau produit' : isBijou ? 'Nouveau bijou' : 'Nouvelle montre') : 'Nouveau pack') : `Modifier ${word} #${p.id}`
+  // which stone of the Femme page the product sits in: Montres / Bijoux go by its type, an extra stone by its key
+  const place = p.stone && extras.some((x) => x.key === p.stone) ? p.stone : (p.category ?? '').toLowerCase() === 'watch' ? 'montres' : 'bijoux'
+  function setPlace(v: string) {
+    if (v === 'montres') set({ stone: undefined, category: 'watch' })
+    else if (v === 'bijoux') set({ stone: undefined, category: (p.category ?? '').toLowerCase() === 'watch' ? 'bracelet' : p.category })
+    else set({ stone: v })
+  }
 
   // The form as a pack, or null (with the reason shown) when something is missing.
   function checked(): Pack | null {
@@ -681,11 +701,23 @@ function EditPack({
               Nom (boutique)
               <input value={p.name} onChange={(e) => set({ name: e.target.value })} placeholder={isCatalog ? (isBijou ? 'ex. Bracelet trèfle doré' : 'ex. Montre dorée femme') : 'ex. pack15+boite'} className={field} />
             </label>
-            {isBijou && (
+            {isCatalog && extras.length > 0 && (
+              <label className="block text-xs font-medium text-gray-500">
+                Catégorie (pierre de la page Femme)
+                <select value={place} onChange={(e) => setPlace(e.target.value)} className={field}>
+                  <option value="montres">Montres</option>
+                  <option value="bijoux">Bijoux</option>
+                  {extras.map((x) => (
+                    <option key={x.key} value={x.key}>{x.title}</option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {isCatalog && place !== 'montres' && (
               <label className="block text-xs font-medium text-gray-500">
                 Type
                 <select value={(p.category ?? 'bracelet').toLowerCase()} onChange={(e) => set({ category: e.target.value })} className={field}>
-                  {BIJOU_KINDS.map(([v, l]) => (
+                  {(place !== 'bijoux' ? ALL_KINDS() : BIJOU_KINDS).map(([v, l]) => (
                     <option key={v} value={v}>{l}</option>
                   ))}
                 </select>

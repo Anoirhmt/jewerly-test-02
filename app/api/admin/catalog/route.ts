@@ -51,6 +51,7 @@ export async function POST(req: Request) {
       revalidatePath("/femme/[cat]", "page")
       revalidatePath("/products/[id]", "page")
       revalidatePath("/products")
+      revalidatePath("/sitemap.xml") // a product moved into a new Femme stone can make that stone appear (2026-12-03)
     }
     return NextResponse.json(data, { status: r.status })
   } catch {

@@ -8,20 +8,14 @@ import Link from "next/link"
 import { PackCard } from "@/components/pack-card"
 import { ProductCard } from "@/components/product-card"
 import type { Product } from "@/data/products"
-import type { FemmeCircle, FemmeKey } from "@/lib/femme"
-
-const LEAD: Record<FemmeKey, string> = {
-  packs: "Montre, bijoux et coffret réunis — le cadeau parfait, prêt à offrir.",
-  montres: "Des montres femme dorées, argentées ou avec strass, pour chaque style.",
-  bijoux: "Bracelets et colliers pour sublimer chaque tenue.",
-}
+import type { FemmeCircle } from "@/lib/femme"
 
 // emerald cut: an octagon with cut corners
 const GEM = "polygon(28% 0, 72% 0, 100% 28%, 100% 72%, 72% 100%, 28% 100%, 0 72%, 0 28%)"
 const GOLD = "linear-gradient(135deg,#F3E2B8 0%,#C8A46B 45%,#8E6B35 70%,#E9D2A0 100%)"
 
-export function FemmeShop({ active, circles, products }: { active: FemmeKey; circles: FemmeCircle[]; products: Product[] }) {
-  const cur = circles.find((c) => c.key === active)!
+// Since 2026-12-03 the stones (order, name, photo, text, extra stones) are edited in the dashboard: see lib/femme-stones.ts.
+export function FemmeShop({ active, title, lead, circles, products }: { active: string; title: string; lead: string; circles: FemmeCircle[]; products: Product[] }) {
   return (
     <main className="min-h-screen bg-[#FBF8F3] pb-24 pt-24 md:pt-32">
       <header className="mx-auto max-w-[1320px] px-5 text-center sm:px-10">
@@ -73,7 +67,7 @@ export function FemmeShop({ active, circles, products }: { active: FemmeKey; cir
                     </span>
                   </span>
                   <span
-                    className={`mt-3 text-[10px] font-semibold uppercase tracking-[0.2em] sm:text-[11px] ${
+                    className={`mt-3 max-w-full break-words text-[10px] font-semibold uppercase tracking-[0.2em] sm:text-[11px] ${
                       on ? "text-[#1A1612]" : "text-[#1A1612]/70"
                     }`}
                   >
@@ -93,9 +87,9 @@ export function FemmeShop({ active, circles, products }: { active: FemmeKey; cir
         <div className="mb-6 px-2 md:mb-10">
           {/* the category is the page's main title (each address has its own H1 for Google) */}
           <h1 className="font-serif text-3xl text-[#1A1612] md:text-4xl">
-            {cur.title} <span className="sr-only">femme</span>
+            {title} <span className="sr-only">femme</span>
           </h1>
-          <p className="mt-2 max-w-md text-[14px] text-[#1A1612]/60">{LEAD[active]}</p>
+          {lead && <p className="mt-2 max-w-md text-[14px] text-[#1A1612]/60">{lead}</p>}
         </div>
         {products.length === 0 ? (
           <div className="rounded-[24px] border border-[#C8A46B]/25 bg-white px-6 py-16 text-center">

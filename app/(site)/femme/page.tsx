@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import { FemmeShop } from "@/components/lux/femme-shop"
-import { femmeCircles, femmeLists } from "@/lib/femme"
+import { femmeCircles, femmeData } from "@/lib/femme"
+import { stoneLead } from "@/lib/femme-stones"
 
 // /femme = the first category (Packs). Old /packs and /femme/packs redirect here (next.config.js).
 export const revalidate = 300
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
 }
 
 export default async function FemmePage() {
-  const lists = await femmeLists()
-  return <FemmeShop active="packs" circles={femmeCircles(lists)} products={lists.packs} />
+  const d = await femmeData()
+  const st = d.stones.find((x) => x.key === "packs")!
+  return <FemmeShop active="packs" title={st.title} lead={stoneLead(st)} circles={femmeCircles(d)} products={d.lists.packs ?? []} />
 }
