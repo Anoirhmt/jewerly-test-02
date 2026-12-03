@@ -5,12 +5,17 @@
    no cart, no other page. On a phone a bar stays at the bottom ("Commander · total") and brings the customer to the
    form. Orders are sent exactly like the cart checkout (lib/shop-order.ts). Delivery: the city's fee from
    shipping-rates.txt, or free when the product has "Livraison gratuite" in the dashboard (live list, never trusted
-   from the browser; no answer = normal fee). */
+   from the browser; no answer = normal fee).
+   2026-12-03 (Anoir: "the client adds to the cart, then Acheter maintenant… it counts only the last item"): the form
+   now orders EVERYTHING in the cart + the product on screen (not added twice when that product + colour is already
+   in the cart: the cart line counts). Cart lines show in the summary with "Retirer"; delivery is free only when
+   EVERY line is free (same rule as the checkout); the cart is emptied after the order went out. */
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react"
 import { Check, Loader2, ShieldCheck } from "lucide-react"
 import type { Product } from "@/data/products"
 import { formatPrice } from "@/utils/format-price"
-import { PHONE_RE, loadFreeShipIds, loadShippingRates, sendShopOrder } from "@/lib/shop-order"
+import { PHONE_RE, loadFreeShipIds, loadShippingRates, sendShopOrder, type ShopOrderLine } from "@/lib/shop-order"
+import { useCart } from "@/context/cart-context"
 
 export type QuickOrderHandle = { open: () => void }
 
@@ -99,12 +104,33 @@ export const QuickOrder = forwardRef<QuickOrderHandle, Props>(function QuickOrde
     return () => io.disconnect()
   }, [done])
 
-  const free = !!freeIds && freeIds.has(p.id)
+  // What this order contains: the cart + the product on screen (unless that product + colour is already in the cart)
+  const { items: cartItems, removeItem, clearCart } = useCart()
+  const sameAsScreen = (i: { id: number; selectedColor?: string }) => i.id === p.id && (i.selectedColor || "") === (color || "")
+  const screenInCart = cartItems.some(sameAsScreen)
+  type Line = ShopOrderLine & { id: number; fromCart: boolean }
+  const lines: Line[] = [
+    ...cartItems.map((i) => ({
+      id: i.id,
+      name: i.name,
+      price: i.price,
+      // the product on screen already in the cart: the bigger of the cart's and the page's quantity (reviewer)
+      quantity: sameAsScreen(i) ? Math.max(i.quantity, quantity) : i.quantity,
+      color: i.selectedColor,
+      image: i.image,
+      fromCart: true,
+    })),
+    ...(screenInCart ? [] : [{ id: p.id, name: p.name, price: p.price, quantity, color, image, fromCart: false }]),
+  ]
+  const count = lines.reduce((n, l) => n + l.quantity, 0)
+
+  // free delivery only when EVERY line is free (Anoir's rule, same as the checkout)
+  const free = !!freeIds && lines.length > 0 && lines.every((l) => freeIds.has(l.id))
   const typed = norm(f.city)
   const cityKey = ALIAS[typed] ?? typed
   const cityOk = Object.prototype.hasOwnProperty.call(rates, cityKey)
   const delivery = free ? 0 : cityOk ? rates[cityKey]! : 0
-  const subtotal = p.price * quantity
+  const subtotal = lines.reduce((s, l) => s + l.price * l.quantity, 0)
   const total = subtotal + delivery
 
   const set = (k: keyof typeof f, v: string) => {
@@ -134,13 +160,16 @@ export const QuickOrder = forwardRef<QuickOrderHandle, Props>(function QuickOrde
     try {
       const city = cities.find((c) => norm(c) === cityKey) ?? f.city.trim()
       // hidden robot field filled (a robot, or a rare autofill): the order still goes, marked SUSPECT for the team
-      const name = f.hp ? `${p.name} (SUSPECT)` : p.name
-      const ref = await sendShopOrder(
-        [{ name, price: p.price, quantity, color, image }],
-        { name: f.name, phone: f.phone, city, address: f.address },
-        delivery,
-        free,
-      )
+      const sent = lines.map(({ name, price, quantity, color, image }, i) => ({
+        name: f.hp && i === 0 ? `${name} (SUSPECT)` : name,
+        price,
+        quantity,
+        color,
+        image,
+      }))
+      const hadCart = cartItems.length > 0
+      const ref = await sendShopOrder(sent, { name: f.name, phone: f.phone, city, address: f.address }, delivery, free)
+      if (hadCart) clearCart() // these items are ordered now (like the checkout)
       setDone({ name: f.name.trim(), ref })
     } catch {
       setSendErr("La commande n'est pas partie (connexion). Réessayez.")
@@ -211,10 +240,25 @@ export const QuickOrder = forwardRef<QuickOrderHandle, Props>(function QuickOrde
         </div>
 
         <div className="mt-6 space-y-2 border-t border-black/[0.06] pt-5 text-[14px]">
-          <div className="flex justify-between gap-3 text-black/70">
-            <span className="min-w-0 truncate">{p.name}{color ? ` · ${color}` : ""} × {quantity}</span>
-            <span>{formatPrice(subtotal)}</span>
-          </div>
+          {lines.map((l) => (
+            <div key={`${l.id}-${l.color || ""}-${l.fromCart ? "c" : "s"}`} className="flex justify-between gap-3 text-black/70">
+              <span className="flex min-w-0 items-baseline gap-2">
+                <span className="min-w-0 truncate">{l.name}{l.color ? ` · ${l.color}` : ""} × {l.quantity}</span>
+                {/* the cart removes by product id (all colours): only offer it when that removes exactly this line */}
+                {l.fromCart && lines.length > 1 && l.id !== p.id && cartItems.filter((i) => i.id === l.id).length === 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeItem(l.id)}
+                    disabled={busy}
+                    className="shrink-0 text-[11px] text-black/40 underline hover:text-red-700"
+                  >
+                    Retirer
+                  </button>
+                )}
+              </span>
+              <span className="shrink-0">{formatPrice(l.price * l.quantity)}</span>
+            </div>
+          ))}
           <div className="flex justify-between gap-3 text-black/70">
             <span>Livraison</span>
             <span className={free ? "font-semibold text-[#7A5C2E]" : ""}>
@@ -249,7 +293,7 @@ export const QuickOrder = forwardRef<QuickOrderHandle, Props>(function QuickOrde
         aria-hidden={!(barVisible && !disabled)}
       >
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13px] font-medium text-[#1A1612]">{p.name}</p>
+          <p className="truncate text-[13px] font-medium text-[#1A1612]">{lines.length > 1 ? `${count} articles` : p.name}</p>
           <p className="text-[13px] font-semibold text-[#7A5C2E]">
             {formatPrice(subtotal)} {free ? "· livraison gratuite" : "+ livraison"}
           </p>
