@@ -3,8 +3,9 @@ import { notFound } from "next/navigation"
 import { Tajawal } from "next/font/google"
 import { getOffres } from "@/lib/packs"
 import { PackLanding } from "@/components/offre/pack-landing"
+import { LumiereLanding } from "@/components/offre/lumiere-landing"
 import { FbPixelScript } from "@/components/offre/fb-pixel-script"
-import { packTitles } from "@/components/offre/shared"
+import { deliveryFeeOf, packTitles } from "@/components/offre/shared"
 
 // One hidden landing page per pack for Facebook ads: elarain.store/offre/211 (not in the menu, not on Google).
 
@@ -27,7 +28,9 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   const t = packTitles(p)
   const title = `${t.fr} — ${p.price} DH · Elarain Jewelry`
   // "absolute" so the site layout doesn't append "| Elarain Jewelry" a second time.
-  const description = `${t.ar} · Livraison gratuite partout au Maroc, paiement à la livraison.`
+  const fee = deliveryFeeOf(p)
+  const delivery = fee ? `Livraison ${fee} DH partout au Maroc` : "Livraison gratuite partout au Maroc"
+  const description = `${t.ar} · ${delivery}, paiement à la livraison.`
   return {
     title: { absolute: title },
     description,
@@ -43,7 +46,11 @@ export default async function Page({ params }: { params: { id: string } }) {
   return (
     <>
       <FbPixelScript />
-      <PackLanding pack={pack} arabicFont={tajawal.className} />
+      {pack.landing === "lumiere" ? (
+        <LumiereLanding pack={pack} arabicFont={tajawal.className} />
+      ) : (
+        <PackLanding pack={pack} arabicFont={tajawal.className} />
+      )}
     </>
   )
 }

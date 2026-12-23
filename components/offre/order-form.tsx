@@ -6,7 +6,7 @@ import { Check, Loader2, Minus, Plus, ShieldCheck } from "lucide-react"
 import type { Product } from "@/data/products"
 import { formatPrice } from "@/utils/format-price"
 import { track } from "@/lib/fb-pixel"
-import { BRAND, CITIES, WHATSAPP, colorInfo, imageFor, sendOrder, type PackTitles } from "./shared"
+import { BRAND, CITIES, WHATSAPP, colorInfo, deliveryFeeOf, imageFor, sendOrder, type PackTitles } from "./shared"
 
 export type OrderFormHandle = { focus: () => void }
 
@@ -18,12 +18,14 @@ type Props = {
   // On the pack page the photo is already above the form; in the slide-up panel it isn't.
   showSummary?: boolean
   onDone?: () => void
+  // Button/price colour (default: the rose brand colour of the classic offer pages).
+  accent?: string
 }
 
 // The 4-field cash-on-delivery order form, then a thank-you screen. Used by the /offre panel
 // and inline on each pack's landing page.
 export const OrderForm = forwardRef<OrderFormHandle, Props>(function OrderForm(
-  { pack: p, titles: t, color, onColorChange, showSummary = true, onDone },
+  { pack: p, titles: t, color, onColorChange, showSummary = true, onDone, accent = BRAND },
   ref,
 ) {
   const [form, setForm] = useState({ name: "", phone: "", city: "", address: "" })
@@ -35,14 +37,17 @@ export const OrderForm = forwardRef<OrderFormHandle, Props>(function OrderForm(
   const nameRef = useRef<HTMLInputElement>(null)
   useImperativeHandle(ref, () => ({ focus: () => nameRef.current?.focus({ preventScroll: true }) }))
 
-  const total = p.price * qty
+  const fee = deliveryFeeOf(p)
+  const items = p.price * qty
+  const total = items + fee
   const c = color ? colorInfo(color) : null
+  const deliveryText = fee ? `التوصيل ${fee} درهم` : "التوصيل مجاني"
 
   // Tell Facebook once that this visitor started ordering.
   function start() {
     if (started.current) return
     started.current = true
-    track("InitiateCheckout", { content_ids: [String(p.id)], value: p.price, currency: "MAD", num_items: 1 })
+    track("InitiateCheckout", { content_ids: [String(p.id)], value: items, currency: "MAD", num_items: qty })
   }
 
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -62,7 +67,8 @@ export const OrderForm = forwardRef<OrderFormHandle, Props>(function OrderForm(
     setError("")
     try {
       const refNo = await sendOrder(p, t, color, qty, form)
-      track("Purchase", { content_ids: [String(p.id)], content_type: "product", value: total, currency: "MAD", num_items: qty })
+      // Pixel value = items only (like every other offer page); the delivery fee pays the courier.
+      track("Purchase", { content_ids: [String(p.id)], content_type: "product", value: items, currency: "MAD", num_items: qty })
       setDone({ name: form.name.trim().split(/\s+/)[0] ?? "", ref: refNo })
     } catch {
       setError("وقع مشكل فالاتصال. عاودي المحاولة")
@@ -72,7 +78,7 @@ export const OrderForm = forwardRef<OrderFormHandle, Props>(function OrderForm(
   }
 
   const input =
-    "w-full rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 text-[16px] outline-none transition focus:border-[#9b5c5c] focus:bg-white focus:ring-4 focus:ring-[#9b5c5c]/15"
+    "w-full rounded-2xl border border-neutral-200 bg-neutral-50 px-4 py-3.5 text-[16px] outline-none transition focus:border-[color:var(--oa,#9b5c5c)] focus:bg-white focus:ring-4 focus:ring-[color:var(--oa-ring,rgba(155,92,92,0.15))]"
 
   if (done) {
     return (
@@ -92,10 +98,26 @@ export const OrderForm = forwardRef<OrderFormHandle, Props>(function OrderForm(
         <p className="mt-1 text-[13px] text-neutral-400" dir="ltr">
           Commande reçue · Réf. {done.ref}
         </p>
+        {done.ref.startsWith("TEST-") && (
+          <p className="mt-2 rounded-xl bg-amber-50 px-3 py-2 text-[13px] font-bold text-amber-800" dir="ltr">
+            TEST — not sent (local preview)
+          </p>
+        )}
         <div className="mt-5 rounded-2xl bg-neutral-50 p-4 text-right text-[14px]">
           <p className="font-bold">{t.ar}</p>
           <p className="text-neutral-500">
-            {qty} × {formatPrice(p.price)} · <b className="text-neutral-900">{formatPrice(total)}</b> · التوصيل مجاني
+            {fee ? (
+              <>
+                <span dir="ltr">
+                  {qty} × {formatPrice(p.price)} + {fee} DH = <b className="text-neutral-900">{formatPrice(total)}</b>
+                </span>{" "}
+                · {deliveryText}
+              </>
+            ) : (
+              <>
+                {qty} × {formatPrice(p.price)} · <b className="text-neutral-900">{formatPrice(total)}</b> · التوصيل مجاني
+              </>
+            )}
           </p>
         </div>
         <a
@@ -126,7 +148,7 @@ export const OrderForm = forwardRef<OrderFormHandle, Props>(function OrderForm(
               {t.fr}
               {c ? ` · ${c.fr}` : ""}
             </p>
-            <p className="mt-0.5 text-[15px] font-extrabold" style={{ color: BRAND }} dir="ltr">
+            <p className="mt-0.5 text-[15px] font-extrabold" style={{ color: accent }} dir="ltr">
               {formatPrice(total)}
             </p>
           </div>
@@ -187,12 +209,29 @@ export const OrderForm = forwardRef<OrderFormHandle, Props>(function OrderForm(
         <input className={input} value={form.address} onChange={set("address")} onFocus={start} placeholder="العنوان (اختياري)" autoComplete="street-address" />
       </div>
 
+      {fee > 0 && (
+        <div className="mt-4 space-y-1 rounded-2xl bg-neutral-50 px-4 py-3 text-[14px]">
+          <p className="flex justify-between">
+            <span>المنتوج ({qty})</span>
+            <span dir="ltr">{formatPrice(items)}</span>
+          </p>
+          <p className="flex justify-between">
+            <span>التوصيل</span>
+            <span dir="ltr">{formatPrice(fee)}</span>
+          </p>
+          <p className="flex justify-between border-t border-neutral-200 pt-1 font-bold">
+            <span>المجموع</span>
+            <span dir="ltr">{formatPrice(total)}</span>
+          </p>
+        </div>
+      )}
+
       {error && <p className="mt-3 rounded-xl bg-rose-50 px-4 py-2.5 text-[14px] font-medium text-rose-700">{error}</p>}
 
       <button
         disabled={busy}
-        className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-[17px] font-bold text-white shadow-[0_14px_28px_-12px_rgba(155,92,92,0.9)] transition active:scale-[0.98] disabled:opacity-70"
-        style={{ background: BRAND }}
+        className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl py-4 text-[17px] font-bold text-white shadow-[0_14px_28px_-12px_var(--oa-shadow,rgba(155,92,92,0.9))] transition active:scale-[0.98] disabled:opacity-70"
+        style={{ background: accent }}
       >
         {busy ? <Loader2 size={20} className="animate-spin" /> : null}
         {busy ? (
@@ -204,7 +243,7 @@ export const OrderForm = forwardRef<OrderFormHandle, Props>(function OrderForm(
         )}
       </button>
       <p className="mt-3 flex items-center justify-center gap-1.5 text-[12px] text-neutral-500">
-        <ShieldCheck size={14} className="text-emerald-600" /> التوصيل مجاني · الدفع عند الاستلام
+        <ShieldCheck size={14} className="text-emerald-600" /> {deliveryText} · الدفع عند الاستلام
       </p>
     </form>
   )

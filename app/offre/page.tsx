@@ -17,7 +17,8 @@ export const metadata: Metadata = {
 }
 
 export default async function Page({ searchParams }: { searchParams: { pack?: string } }) {
-  const packs = (await getOffres()).filter((p) => p.inStock && p.name)
+  // Offers with their own page style or a delivery fee are not in this list (its texts say "free delivery").
+  const packs = (await getOffres()).filter((p) => p.inStock && p.name && !p.landing && !(p.deliveryFee && p.deliveryFee > 0))
   const featured = Number(searchParams.pack)
   return (
     <>

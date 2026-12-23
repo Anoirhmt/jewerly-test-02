@@ -47,21 +47,39 @@ export function packTitles(p: Product): PackTitles {
   }
 }
 
+// Delivery fee of an ad offer, once per order. 0 = free delivery (every offer before Dec 2026).
+// Only the "lumiere" page shows a fee; the classic offer pages say "free delivery" everywhere, so a fee there is ignored.
+export const deliveryFeeOf = (p: Product) =>
+  p.landing === "lumiere" && p.deliveryFee && p.deliveryFee > 0 ? Math.round(p.deliveryFee) : 0
+
+// Local preview on Anoir's PC (localhost / 127.0.0.1): orders are NOT sent and the Pixel does not load.
+// Checked in the visitor's browser, so it can never be true on elarain.store.
+export const PREVIEW_HOST_RE = /^(localhost|127\.0\.0\.1|\[::1\])$/
+export const isPreviewHost = () => typeof window !== "undefined" && PREVIEW_HOST_RE.test(window.location.hostname)
+
 export const imageFor = (p: Product, color: string | undefined) => p.variants?.find((v) => v.color === color)?.image ?? p.image ?? ""
 
 export type OrderInput = { name: string; phone: string; city: string; address: string }
 
 // Same fields as the product page's quick-order form, so orders land in the same Google Sheet.
 export async function sendOrder(p: Product, t: PackTitles, color: string | undefined, qty: number, f: OrderInput) {
-  const total = p.price * qty
+  const fee = deliveryFeeOf(p)
+  const total = p.price * qty + fee
   const c = color ? colorInfo(color) : null
+  if (isPreviewHost()) return `TEST-${Math.floor(1000 + Math.random() * 9000)}`
   const params = new URLSearchParams()
   params.append("nom et prenom", f.name.trim())
   params.append("Téléphone", f.phone)
   params.append("Adresse", `${f.address.trim() || "—"}, ${f.city.trim()}`)
-  params.append("Détails de commande", `${t.fr}${c ? ` (${c.fr})` : ""} x${qty} (${formatPrice(total)})`)
+  // Brackets = items price; with a fee: "· LIVRAISON 20 DH" after them, TOTAL = items + fee (like the shop checkout).
+  params.append(
+    "Détails de commande",
+    fee
+      ? `${t.fr}${c ? ` (${c.fr})` : ""} x${qty} (${formatPrice(p.price * qty)}) · LIVRAISON ${fee} DH`
+      : `${t.fr}${c ? ` (${c.fr})` : ""} x${qty} (${formatPrice(total)})`,
+  )
   params.append("TOTAL", formatPrice(total))
-  params.append("delivery", formatPrice(0))
+  params.append("delivery", formatPrice(fee))
   await fetch(ORDER_URL, {
     method: "POST",
     mode: "no-cors",

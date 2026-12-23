@@ -20,6 +20,11 @@ export interface Product {
   // value from the cart: it asks /api/free-ship (live lists) instead.
   freeShip?: boolean
   packContents?: string[]
+  // Ad offers (/offre) only. Delivery fee in DH added once per order (missing or 0 = free delivery).
+  deliveryFee?: number
+  // Ad offers only: page style ("lumiere" = the premium video page) and an optional 9:16 video URL.
+  landing?: "lumiere"
+  video?: string
   // New: optional color/image variants for the same product
   variants?: {
     color: string
