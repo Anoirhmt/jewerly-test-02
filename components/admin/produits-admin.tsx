@@ -6,7 +6,7 @@
    edited here too — name, short text, photo, place, and NEW stones (« + Nouvelle catégorie »). Stored on the VPS
    (femme_stones.json via /api/admin/femme-stones); each change is saved at once, one after the other. */
 import { useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { ArrowRightLeft, Check, ChevronLeft, ChevronRight, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { PacksEditor, PhotoPicker } from '@/components/admin/packs-editor'
 import type { Product } from '@/data/products'
 import { DEFAULT_STONES, STONE_KEY_RE, type Stone, isBuiltin } from '@/lib/femme-stones-shared'
@@ -29,6 +29,15 @@ const ERR: Record<string, string> = {
   'invalid:count': `Maximum ${MAX_STONES} catégories.`,
 }
 const errText = (e?: string) => (e && ERR[e]) || 'Pas enregistré. Réessayez.'
+const MOVE_ERR: Record<string, string> = {
+  'not-found': "Un produit n'existe plus (changé ailleurs). La liste a été rechargée : réessayez.",
+  'same-place': 'Ces produits sont déjà dans cette catégorie.',
+  'packs-empty': 'La catégorie Packs ne peut pas être vide : gardez au moins un pack.',
+  'catalog-empty': 'Gardez au moins un produit en dehors des Packs.',
+  'unknown-stone': "Cette catégorie n'existe plus. Rechargez la page.",
+  unauthorized: ERR.unauthorized!,
+  vps: ERR.vps!,
+}
 
 // The address of a new stone (/femme/<key>) is made once from its name and never changes after.
 function makeKey(name: string, taken: string[]) {
@@ -168,6 +177,56 @@ export function ProduitsAdmin() {
     })
   }
 
+  // « Déplacer des produits » (2026-12-26, temporary tool for the shop setup): tap products, then the stone at the bottom.
+  const [moveMode, setMoveMode] = useState(false)
+  const [picked, setPicked] = useState<number[]>([])
+  const [moving, setMoving] = useState(false)
+  const [editorGen, setEditorGen] = useState(0) // bumped after a move: the product editor reloads its list
+  useEffect(() => setPicked([]), [tab])
+
+  function openMove() {
+    if (dirty && !confirm('Vous avez des changements non enregistrés. Les abandonner ?')) return
+    setDirty(false)
+    setPanel('')
+    setPicked([])
+    setMoveMode(true)
+    loadInfo()
+  }
+
+  async function moveTo(to: Stone) {
+    const from = cur
+    const ids = picked.filter((id) => listOf(from.key).some((p) => p.id === id))
+    if (!ids.length || moving) return
+    const n = ids.length
+    const what = n > 1 ? `${n} produits` : '1 produit'
+    if (!confirm(`Déplacer ${what} de « ${from.title} » vers « ${to.title} » ?\n\n• Le prix ne change pas (changez-le après si besoin).\n• C'est en ligne tout de suite, sans « Enregistrer ».\n• Les pages pub Facebook ne changent pas.`)) return
+    setMoving(true)
+    setStonesMsg(null)
+    try {
+      const r = await fetch('/api/admin/move', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids, to: to.key }),
+      })
+      const d = (await r.json().catch(() => ({}))) as { ok?: boolean; moved?: number; error?: string; id?: number }
+      if (r.ok && d.ok) {
+        setStonesMsg({ ok: true, text: `${d.moved ?? n} produit(s) déplacé(s) vers « ${to.title} » ✓ Le site est à jour.` })
+        setPicked([])
+      } else if (d.error?.startsWith('invalid:')) {
+        setStonesMsg({ ok: false, text: `Produit n° ${d.id ?? '?'} : une information est invalide (${d.error.slice(8)}). Ouvrez-le, corrigez-le, puis réessayez.` })
+      } else {
+        setStonesMsg({ ok: false, text: MOVE_ERR[d.error ?? ''] ?? errText(d.error) })
+      }
+    } catch {
+      setStonesMsg({ ok: false, text: errText('vps') })
+    } finally {
+      setMoving(false)
+      loadInfo()
+      setEditorGen((g) => g + 1)
+      window.scrollTo({ top: 0, behavior: 'smooth' }) // the result message is at the top (phone: grid may be long)
+    }
+  }
+
   const cur = stones.find((s) => s.key === tab) ?? stones[0]!
   const curIndex = stones.findIndex((s) => s.key === cur.key)
   const busyEditor = dirty // a product editor with unsaved changes: creating/deleting a stone would switch away from it
@@ -243,6 +302,15 @@ export function ProduitsAdmin() {
               <Pencil size={13} /> Modifier la catégorie « {cur.title} » (nom, photo, place)
             </button>
           )}
+          {stonesOk && !moveMode && (
+            <button
+              type="button"
+              onClick={openMove}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#C8A46B]/50 bg-white px-3.5 py-1.5 text-xs font-medium text-[#7A5C2E] hover:bg-[#FBF8F3]"
+            >
+              <ArrowRightLeft size={13} /> Déplacer des produits
+            </button>
+          )}
           {saving && (
             <span className="inline-flex items-center gap-1 text-xs text-gray-500"><Loader2 size={13} className="animate-spin" /> Enregistrement…</span>
           )}
@@ -292,11 +360,24 @@ export function ProduitsAdmin() {
         )}
       </div>
       <div className="mt-4">
-        {!ready ? null : tab === 'packs' ? (
-          <PacksEditor key="packs" mode="shop" embedded onDirty={setDirty} onSaved={loadInfo} />
+        {!ready ? null : moveMode ? (
+          <MovePicker
+            stone={cur}
+            list={listOf(cur.key)}
+            others={stones.filter((s) => s.key !== cur.key)}
+            imgOf={(s) => s.img || autoImg(s.key)}
+            picked={picked}
+            moving={moving}
+            onPick={(id) => setPicked((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]))}
+            onAll={(ids) => setPicked(ids)}
+            onClose={() => { setMoveMode(false); setPicked([]) }}
+            onMove={moveTo}
+          />
+        ) : tab === 'packs' ? (
+          <PacksEditor key={`packs-${editorGen}`} mode="shop" embedded onDirty={setDirty} onSaved={loadInfo} />
         ) : (
           <PacksEditor
-            key={tab}
+            key={`${tab}-${editorGen}`}
             mode="catalog"
             section={tab}
             extras={extras.map((s) => ({ key: s.key, title: s.title }))}
@@ -306,6 +387,102 @@ export function ProduitsAdmin() {
           />
         )}
       </div>
+    </div>
+  )
+}
+
+// « Déplacer des produits »: tap the products, then the stone in the bar at the bottom (2026-12-26, temporary tool).
+function MovePicker({
+  stone, list, others, imgOf, picked, moving, onPick, onAll, onClose, onMove,
+}: {
+  stone: Stone
+  list: P[]
+  others: Stone[]
+  imgOf: (s: Stone) => string
+  picked: number[]
+  moving: boolean
+  onPick: (id: number) => void
+  onAll: (ids: number[]) => void
+  onClose: () => void
+  onMove: (to: Stone) => void
+}) {
+  const ids = list.map((p) => p.id)
+  const n = picked.filter((id) => ids.includes(id)).length
+  const all = n > 0 && n === ids.length
+  return (
+    <div className="pb-48">
+      <p className="text-sm text-gray-700">
+        <b className="text-gray-900">{stone.title}</b> : touchez les produits, puis la catégorie en bas.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {ids.length > 0 && (
+          <button type="button" onClick={() => onAll(all ? [] : ids)} className={`${btn} border border-gray-200 bg-white text-gray-800`}>
+            {all ? 'Tout enlever' : 'Tout choisir'}
+          </button>
+        )}
+        <button type="button" onClick={onClose} className={`${btn} bg-gray-900 text-white`}><X size={14} /> Fermer</button>
+      </div>
+      {list.length === 0 ? (
+        <p className="mt-6 text-sm text-gray-500">Aucun produit dans cette catégorie. Choisissez une autre catégorie en haut.</p>
+      ) : (
+        <ul className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
+          {list.map((p) => {
+            const on = picked.includes(p.id)
+            const img = photoOf(p)
+            return (
+              <li key={p.id}>
+                <button
+                  type="button"
+                  onClick={() => onPick(p.id)}
+                  aria-pressed={on}
+                  className={`relative block w-full overflow-hidden rounded-xl border-2 bg-white text-left shadow-sm transition ${on ? 'border-emerald-600' : 'border-transparent'}`}
+                >
+                  <span className="relative block aspect-square bg-gray-100">
+                    {img ? <img src={img} alt="" className="absolute inset-0 size-full object-cover" /> : null}
+                    <span className={`absolute right-1.5 top-1.5 grid size-6 place-items-center rounded-full border-2 border-white shadow ${on ? 'bg-emerald-600 text-white' : 'bg-black/25'}`}>
+                      {on && <Check size={14} strokeWidth={3} />}
+                    </span>
+                    {p.inStock === false && <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">Masqué</span>}
+                  </span>
+                  <span className="block px-2 py-1.5">
+                    <span className="block truncate text-xs text-gray-900">{p.name || `#${p.id}`}</span>
+                    <span className="block text-xs font-semibold text-gray-900">{p.price} DH</span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {n > 0 && (
+        <div className="fixed inset-x-0 bottom-[calc(64px+env(safe-area-inset-bottom))] z-40 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur lg:bottom-0 lg:left-60">
+          <div className="mx-auto max-w-6xl">
+            <p className="text-sm text-gray-800">
+              <b>{n}</b> choisi{n > 1 ? 's' : ''}. Déplacer vers :
+              {moving && <Loader2 size={14} className="ml-2 inline animate-spin text-gray-500" />}
+            </p>
+            <div className="-mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {others.map((s) => {
+                const img = imgOf(s)
+                return (
+                  <button
+                    key={s.key}
+                    type="button"
+                    disabled={moving}
+                    onClick={() => onMove(s)}
+                    className="flex shrink-0 items-center gap-2 rounded-full border border-[#C8A46B] bg-white py-1 pl-1 pr-4 text-sm font-semibold text-gray-900 disabled:opacity-40"
+                  >
+                    <span className="size-8 overflow-hidden rounded-full bg-[#15110E]">
+                      {img ? <img src={img} alt="" className="size-full object-cover" /> : null}
+                    </span>
+                    {s.title}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

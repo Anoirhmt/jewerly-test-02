@@ -244,7 +244,8 @@ export function PacksEditor({
       const r = await fetch(cfg.api, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(mode === 'catalog' ? { products: packs, removed, version } : { packs }),
+        // shop: packs.json version too (2026-12-26, move tool) — the server refuses a save from an old copy
+        body: JSON.stringify(mode === 'catalog' ? { products: packs, removed, version } : mode === 'shop' ? { packs, version } : { packs }),
       })
       const d = (await r.json()) as { ok: boolean; packs?: Pack[]; products?: Pack[]; error?: string; version?: string; maxId?: number }
       const list = d.packs ?? d.products
