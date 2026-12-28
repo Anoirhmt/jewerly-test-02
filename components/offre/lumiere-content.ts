@@ -12,6 +12,10 @@ export type LumiereContent = {
   giftTitle: string
   giftText: string
   occasions: string[]
+  // Real product photos shown under "شنو غادي يوصلك" instead of the text list (optional).
+  photos?: { src: string; alt: string }[]
+  // Picture shown before the top video plays (defaults to the offer image).
+  heroPoster?: string
   faq: { q: string; a: string }[]
 }
 
@@ -38,6 +42,11 @@ const BY_ID: Record<number, (fee: number) => LumiereContent> = {
     giftTitle: "هدية كتبقى",
     giftText: "نتي الشمس ديالو وهو القمر ديالك. هديها ليه وخلي كل واحد فيكم يلبس النص ديالو.",
     occasions: ["عيد الحب", "عيد الميلاد", "الخطوبة", "الذكرى ديالكم"],
+    heroPoster: "/offres/collier-amitie/hero-poster.webp",
+    photos: [
+      { src: "/offres/collier-amitie/photo-1.webp", alt: "Collier soleil et collier lune portés sur deux mains" },
+      { src: "/offres/collier-amitie/photo-2.webp", alt: "Les pendentifs soleil et lune qui s'assemblent" },
+    ],
     faq: [
       { q: "شحال من سلسلة كاينة فالطلب؟", a: "الطلب الواحد فيه جوج سلاسل: سلسلة الشمس ليك وسلسلة القمر ليه." },
       ...COMMON_FAQ(fee),

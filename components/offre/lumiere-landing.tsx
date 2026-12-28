@@ -83,7 +83,7 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
               <video
                 ref={video}
                 src={p.video}
-                poster={p.image}
+                poster={c.heroPoster ?? p.image}
                 autoPlay
                 muted
                 loop
@@ -174,7 +174,18 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
           </figure>
 
           {/* What arrives */}
-          {p.packContents && p.packContents.length > 0 && (
+          {c.photos && c.photos.length > 0 ? (
+            <div className="mt-10">
+              <h2 className={`${messiri.className} text-[21px] font-semibold`} style={{ color: INK }}>
+                شنو غادي يوصلك
+              </h2>
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                {c.photos.map((ph) => (
+                  <img key={ph.src} src={ph.src} alt={ph.alt} loading="lazy" className="aspect-square w-full rounded-[18px] object-cover" />
+                ))}
+              </div>
+            </div>
+          ) : p.packContents && p.packContents.length > 0 && (
             <div className="mt-10">
               <h2 className={`${messiri.className} text-[21px] font-semibold`} style={{ color: INK }}>
                 شنو غادي يوصلك
