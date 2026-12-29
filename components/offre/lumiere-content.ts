@@ -57,21 +57,21 @@ const BY_ID: Record<number, (fee: number) => LumiereContent> = {
     ],
   }),
 
-  // Set of 2 gold rings for women (worn together), adjustable, in the Elarain box.
+  // Set of 4 gold-colour rings for women (worn together), adjustable, in the Elarain box.
   221: (fee) => ({
-    subtitleFr: "Set de 2 bagues dorées",
-    promise: "جوج خواتم فطلب واحد، كيتلبسو مع بعضهم ولا كل واحد بوحدو. كيتعدلو على قد صبعك.",
+    subtitleFr: "Set de 4 bagues dorées",
+    promise: "4 خواتم فطلب واحد، كيتلبسو مع بعضهم ولا كل واحد بوحدو. كيتعدلو على قد صبعك.",
     giftTitle: "ليك ولا هدية",
-    giftText: "خاتم بحجرة بيضاء كبيرة وخاتم بحجيرات صغار، كيكمّلو بعضهم. خديهم لراسك، ولا هديهم لشي وحدة عزيزة عليك.",
+    giftText: "طقم من 4 خواتم: خاتم بحجرة بيضاء كبيرة والخواتم اللي كيكمّلوه. خديهم لراسك، ولا هديهم لشي وحدة عزيزة عليك.",
     occasions: ["عيد الميلاد", "عيد الحب", "الخطوبة", "هدية لراسك"],
     heroPoster: "/offres/bague-set/hero-poster.webp",
     photos: [
-      { src: "/offres/bague-set/rings-close.webp", alt: "Les deux bagues dorées dans leur écrin" },
+      { src: "/offres/bague-set/rings-close.webp", alt: "Les bagues dorées dans leur écrin" },
       { src: "/offres/bague-set/packaging.webp", alt: "La boîte, la carte et la pochette Elarain" },
     ],
     theme: { ink: "#3d2a1c", gold: "#b8892f", snow: "#fbf8f3", heroBg: "#efe9df" },
     faq: [
-      { q: "شحال من خاتم كاين فالطلب؟", a: "الطلب الواحد فيه جوج خواتم ذهبيين: الخاتم بالحجرة الكبيرة والخاتم بالحجيرات الصغار." },
+      { q: "شحال من خاتم كاين فالطلب؟", a: "الطلب الواحد فيه 4 خواتم بلون ذهبي، كيتلبسو مع بعضهم ولا كل واحد بوحدو." },
       { q: "واش كيجيو على قد صبعي؟", a: "إيه، الخواتم كيتعدلو، كتحليهم ولا كتزيريهم شوية حتى يجيو على قد صبعك." },
       { q: "واش نقدر نهديه لمراتي ولا لخطيبتي؟", a: "إيه، كيوصلو فعلبة هدية واجدين باش تهديهم." },
       ...COMMON_FAQ(fee),
