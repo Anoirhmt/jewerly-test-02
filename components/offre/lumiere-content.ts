@@ -64,7 +64,7 @@ const BY_ID: Record<number, (fee: number) => LumiereContent> = {
     giftTitle: "ليك ولا هدية",
     giftText: "خاتم بحجرة بيضاء كبيرة وخاتم بحجيرات صغار، كيكمّلو بعضهم. خديهم لراسك، ولا هديهم لشي وحدة عزيزة عليك.",
     occasions: ["عيد الميلاد", "عيد الحب", "الخطوبة", "هدية لراسك"],
-    heroPoster: "/offres/bague-set/box.webp",
+    heroPoster: "/offres/bague-set/hero-poster.webp",
     photos: [
       { src: "/offres/bague-set/rings-close.webp", alt: "Les deux bagues dorées dans leur écrin" },
       { src: "/offres/bague-set/packaging.webp", alt: "La boîte, la carte et la pochette Elarain" },
