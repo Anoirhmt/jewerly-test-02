@@ -14,7 +14,24 @@ export const metadata: Metadata = {
   description,
   keywords: ["pack cadeau femme", "coffret cadeau femme maroc", "cadeau femme maroc", "idée cadeau femme", "pack montre bijoux"],
   alternates: { canonical: "/femme" },
-  openGraph: { title: "Femme — Packs Cadeau Montre + Bijoux au Maroc | Elarain Jewelry", description, url: "/femme" },
+  // Link preview (Instagram / WhatsApp / Facebook — e.g. the welcome message's link): Anoir's Elarain drawing,
+  // 1200×630 with the drawing centred so a cropped card still shows it whole. Without `images` here, this page's
+  // openGraph replaces the site one and the apps fall back to the cut logo.
+  openGraph: {
+    title: "Femme — Packs Cadeau Montre + Bijoux au Maroc | Elarain Jewelry",
+    description,
+    url: "/femme",
+    siteName: "Elarain Jewelry",
+    locale: "fr_MA",
+    type: "website",
+    images: [{ url: "/og-femme.jpg", width: 1200, height: 630, alt: "Elarain — bijoux et montres femme au Maroc" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Femme — Packs Cadeau Montre + Bijoux au Maroc | Elarain Jewelry",
+    description,
+    images: ["/og-femme.jpg"],
+  },
 }
 
 export default async function FemmePage() {
