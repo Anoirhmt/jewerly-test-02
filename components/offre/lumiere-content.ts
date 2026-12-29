@@ -16,6 +16,10 @@ export type LumiereContent = {
   photos?: { src: string; alt: string }[]
   // Picture shown before the top video plays (defaults to the offer image).
   heroPoster?: string
+  // Picture next to the gift text (defaults to the offer image; hidden when that is already the top picture).
+  giftImage?: string
+  // Page colours (defaults: night navy, sun gold, cool white). ink = titles, buttons and lines.
+  theme?: { ink: string; gold: string; snow: string; heroBg: string }
   faq: { q: string; a: string }[]
 }
 
@@ -49,6 +53,27 @@ const BY_ID: Record<number, (fee: number) => LumiereContent> = {
     ],
     faq: [
       { q: "شحال من سلسلة كاينة فالطلب؟", a: "الطلب الواحد فيه جوج سلاسل: سلسلة الشمس ليك وسلسلة القمر ليه." },
+      ...COMMON_FAQ(fee),
+    ],
+  }),
+
+  // Set of 2 gold rings for women (worn together), adjustable, in the Elarain box.
+  221: (fee) => ({
+    subtitleFr: "Set de 2 bagues dorées",
+    promise: "جوج خواتم فطلب واحد، كيتلبسو مع بعضهم ولا كل واحد بوحدو. كيتعدلو على قد صبعك.",
+    giftTitle: "ليك ولا هدية",
+    giftText: "خاتم بحجرة بيضاء كبيرة وخاتم بحجيرات صغار، كيكمّلو بعضهم. خديهم لراسك، ولا هديهم لشي وحدة عزيزة عليك.",
+    occasions: ["عيد الميلاد", "عيد الحب", "الخطوبة", "هدية لراسك"],
+    heroPoster: "/offres/bague-set/box.webp",
+    photos: [
+      { src: "/offres/bague-set/rings-close.webp", alt: "Les deux bagues dorées dans leur écrin" },
+      { src: "/offres/bague-set/packaging.webp", alt: "La boîte, la carte et la pochette Elarain" },
+    ],
+    theme: { ink: "#3d2a1c", gold: "#b8892f", snow: "#fbf8f3", heroBg: "#efe9df" },
+    faq: [
+      { q: "شحال من خاتم كاين فالطلب؟", a: "الطلب الواحد فيه جوج خواتم ذهبيين: الخاتم بالحجرة الكبيرة والخاتم بالحجيرات الصغار." },
+      { q: "واش كيجيو على قد صبعي؟", a: "إيه، الخواتم كيتعدلو، كتحليهم ولا كتزيريهم شوية حتى يجيو على قد صبعك." },
+      { q: "واش نقدر نهديه لمراتي ولا لخطيبتي؟", a: "إيه، كيوصلو فعلبة هدية واجدين باش تهديهم." },
       ...COMMON_FAQ(fee),
     ],
   }),

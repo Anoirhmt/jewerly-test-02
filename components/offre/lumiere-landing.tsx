@@ -26,6 +26,11 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
   const t = useMemo(() => packTitles(p), [p])
   const fee = deliveryFeeOf(p)
   const c = useMemo(() => lumiereContent(p.id, fee), [p.id, fee])
+  const { ink, gold, snow, heroBg } = c.theme ?? { ink: INK, gold: GOLD, snow: SNOW, heroBg: "#0d1230" }
+  const inkRgb = hexRgb(ink)
+  const line = (a: number) => `rgba(${inkRgb},${a})`
+  // The gift picture is skipped when it would only repeat the top picture.
+  const giftImage = c.giftImage ?? (p.video ? p.image : undefined)
   const [color, setColor] = useState<string | undefined>(p.variants?.[0]?.color)
   const [muted, setMuted] = useState(true)
   const [openFaq, setOpenFaq] = useState<number | null>(0)
@@ -65,12 +70,12 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
       dir="rtl"
       lang="ar"
       className={`${arabicFont} min-h-screen text-neutral-900`}
-      style={{ background: SNOW, ["--oa" as string]: INK, ["--oa-ring" as string]: "rgba(23,32,75,0.14)", ["--oa-shadow" as string]: "rgba(23,32,75,0.55)" }}
+      style={{ background: snow, ["--oa" as string]: ink, ["--oa-ring" as string]: line(0.14), ["--oa-shadow" as string]: line(0.55), ["--lm" as string]: inkRgb }}
     >
       <header className="flex items-center justify-center gap-2 py-3">
         {/* Not a link: ad visitors stay on this page. */}
         <img src={LOGO_URL} alt="" className="h-9 w-9 rounded-full object-contain" />
-        <span className={`${cormorant.className} text-[17px] font-semibold uppercase tracking-[0.32em]`} style={{ color: INK }} dir="ltr">
+        <span className={`${cormorant.className} text-[17px] font-semibold uppercase tracking-[0.32em]`} style={{ color: ink }} dir="ltr">
           Elarain
         </span>
       </header>
@@ -78,7 +83,7 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
       <main className="mx-auto max-w-md px-4 pb-32 lg:max-w-5xl lg:grid lg:grid-cols-[minmax(0,420px)_1fr] lg:items-start lg:gap-12 lg:pb-16">
         {/* Video (the photo shows while it loads, or when the phone blocks autoplay) */}
         <section className="lg:sticky lg:top-4">
-          <div className="relative overflow-hidden rounded-[22px] shadow-[0_30px_60px_-40px_rgba(23,32,75,0.8)]" style={{ background: INK }}>
+          <div className="relative overflow-hidden rounded-[22px] shadow-[0_30px_60px_-40px_rgba(var(--lm),0.8)]" style={{ background: heroBg }}>
             {p.video ? (
               <video
                 ref={video}
@@ -89,7 +94,8 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
                 loop
                 playsInline
                 preload="metadata"
-                className="h-[52vh] w-full bg-[#0d1230] object-contain"
+                className="h-[52vh] w-full object-contain"
+                style={{ background: heroBg }}
               />
             ) : (
               <img src={p.image} alt={t.fr} className="h-[52vh] w-full object-contain" />
@@ -106,7 +112,7 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
               </button>
             )}
             {discount > 0 && (
-              <span className="absolute right-3 top-3 rounded-full px-3 py-1 text-[12px] font-bold text-white" style={{ background: INK }} dir="ltr">
+              <span className="absolute right-3 top-3 rounded-full px-3 py-1 text-[12px] font-bold text-white" style={{ background: ink }} dir="ltr">
                 -{discount}%
               </span>
             )}
@@ -115,19 +121,19 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
 
         <section className="mt-6 lg:mt-2">
           {/* Title + price */}
-          <h1 className={`${messiri.className} text-[27px] font-semibold leading-[1.3]`} style={{ color: INK }}>
+          <h1 className={`${messiri.className} text-[27px] font-semibold leading-[1.3]`} style={{ color: ink }}>
             {t.ar}
           </h1>
           <p className={`${cormorant.className} mt-1 text-[19px] italic text-neutral-500`} dir="ltr">
             {c.subtitleFr}
           </p>
 
-          <div className="mt-5 flex items-end justify-between gap-4 border-y py-4" style={{ borderColor: "rgba(23,32,75,0.12)" }}>
+          <div className="mt-5 flex items-end justify-between gap-4 border-y py-4" style={{ borderColor: line(0.12) }}>
             <div dir="ltr" className="leading-none">
-              <span className={`${messiri.className} text-[44px] font-semibold`} style={{ color: INK }}>
+              <span className={`${messiri.className} text-[44px] font-semibold`} style={{ color: ink }}>
                 {p.price}
               </span>
-              <span className="ml-1 text-[17px] font-bold" style={{ color: INK }}>
+              <span className="ml-1 text-[17px] font-bold" style={{ color: ink }}>
                 DH
               </span>
               {discount > 0 && <span className="ml-3 text-[17px] text-neutral-400 line-through">{p.originalPrice} DH</span>}
@@ -143,13 +149,13 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
           <div
             ref={formBox}
             id="commander"
-            className="mt-6 scroll-mt-4 rounded-[24px] bg-white p-5 shadow-[0_30px_60px_-44px_rgba(23,32,75,0.9)] ring-1"
-            style={{ ["--tw-ring-color" as string]: "rgba(23,32,75,0.1)" }}
+            className="mt-6 scroll-mt-4 rounded-[24px] bg-white p-5 shadow-[0_30px_60px_-44px_rgba(var(--lm),0.9)] ring-1"
+            style={{ ["--tw-ring-color" as string]: line(0.1) }}
           >
-            <p className={`${messiri.className} mb-4 text-center text-[21px] font-semibold`} style={{ color: INK }}>
+            <p className={`${messiri.className} mb-4 text-center text-[21px] font-semibold`} style={{ color: ink }}>
               اطلبي دابا
             </p>
-            <OrderForm ref={form} pack={p} titles={t} color={color} onColorChange={setColor} showSummary={false} accent={INK} />
+            <OrderForm ref={form} pack={p} titles={t} color={color} onColorChange={setColor} showSummary={false} accent={ink} />
           </div>
 
           {/* The memorable part: the two halves meet */}
@@ -157,15 +163,15 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
 
           {/* The poster, whole */}
           <figure className="mt-10">
-            <img src={p.image} alt={t.fr} loading="lazy" className="w-full rounded-[22px] object-cover" />
-            <figcaption className="mt-5">
-              <h2 className={`${messiri.className} text-[23px] font-semibold`} style={{ color: INK }}>
+            {giftImage && <img src={giftImage} alt={t.fr} loading="lazy" className="mb-5 w-full rounded-[22px] object-cover" />}
+            <figcaption>
+              <h2 className={`${messiri.className} text-[23px] font-semibold`} style={{ color: ink }}>
                 {c.giftTitle}
               </h2>
               <p className="mt-2 text-[15px] leading-relaxed text-neutral-700">{c.giftText}</p>
               <ul className="mt-4 flex flex-wrap gap-2">
                 {c.occasions.map((o) => (
-                  <li key={o} className="rounded-full border px-3.5 py-1.5 text-[13px] text-neutral-700" style={{ borderColor: "rgba(23,32,75,0.18)" }}>
+                  <li key={o} className="rounded-full border px-3.5 py-1.5 text-[13px] text-neutral-700" style={{ borderColor: line(0.18) }}>
                     {o}
                   </li>
                 ))}
@@ -176,7 +182,7 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
           {/* What arrives */}
           {c.photos && c.photos.length > 0 ? (
             <div className="mt-10">
-              <h2 className={`${messiri.className} text-[21px] font-semibold`} style={{ color: INK }}>
+              <h2 className={`${messiri.className} text-[21px] font-semibold`} style={{ color: ink }}>
                 شنو غادي يوصلك
               </h2>
               <div className="mt-3 grid grid-cols-2 gap-2.5">
@@ -187,13 +193,13 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
             </div>
           ) : p.packContents && p.packContents.length > 0 && (
             <div className="mt-10">
-              <h2 className={`${messiri.className} text-[21px] font-semibold`} style={{ color: INK }}>
+              <h2 className={`${messiri.className} text-[21px] font-semibold`} style={{ color: ink }}>
                 شنو غادي يوصلك
               </h2>
-              <ul className="mt-3 divide-y rounded-[18px] bg-white px-4" style={{ borderColor: "rgba(23,32,75,0.08)" }}>
+              <ul className="mt-3 divide-y rounded-[18px] bg-white px-4" style={{ borderColor: line(0.08) }}>
                 {p.packContents.map((x) => (
                   <li key={x} className="flex items-center gap-3 py-3.5 text-[15px]" dir="auto">
-                    <span className="size-2 shrink-0 rounded-full" style={{ background: GOLD }} />
+                    <span className="size-2 shrink-0 rounded-full" style={{ background: gold }} />
                     {x}
                   </li>
                 ))}
@@ -211,7 +217,7 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
               <li key={s.n} className="px-1 py-2">
                 <span
                   className={`${messiri.className} mx-auto grid size-9 place-items-center rounded-full border text-[15px] font-semibold`}
-                  style={{ color: INK, borderColor: "rgba(23,32,75,0.25)" }}
+                  style={{ color: ink, borderColor: line(0.25) }}
                 >
                   {s.n}
                 </span>
@@ -225,10 +231,10 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
 
           {/* FAQ */}
           <div className="mt-8">
-            <h2 className={`${messiri.className} text-center text-[21px] font-semibold`} style={{ color: INK }}>
+            <h2 className={`${messiri.className} text-center text-[21px] font-semibold`} style={{ color: ink }}>
               أسئلة متكررة
             </h2>
-            <div className="mt-3 divide-y rounded-[18px] bg-white" style={{ borderColor: "rgba(23,32,75,0.08)" }}>
+            <div className="mt-3 divide-y rounded-[18px] bg-white" style={{ borderColor: line(0.08) }}>
               {c.faq.map((f, i) => (
                 <div key={f.q}>
                   <button
@@ -259,11 +265,11 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
             exit={{ y: 100 }}
             transition={{ type: "spring", damping: 28, stiffness: 300 }}
             className="fixed inset-x-0 bottom-0 z-40 border-t bg-white/95 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 backdrop-blur lg:hidden"
-            style={{ borderColor: "rgba(23,32,75,0.1)" }}
+            style={{ borderColor: line(0.1) }}
           >
             <div className="mx-auto flex max-w-md items-center gap-3">
               <div className="shrink-0 leading-tight" dir="ltr">
-                <p className="text-[21px] font-extrabold" style={{ color: INK }}>
+                <p className="text-[21px] font-extrabold" style={{ color: ink }}>
                   {formatPrice(p.price)}
                 </p>
                 <p className="text-[11px] text-neutral-500">{fee ? `+ ${fee} DH livraison` : "Livraison gratuite"}</p>
@@ -272,7 +278,7 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
                 type="button"
                 onClick={goToForm}
                 className="flex-1 rounded-full py-3.5 text-[17px] font-bold text-white active:scale-[0.98]"
-                style={{ background: INK }}
+                style={{ background: ink }}
               >
                 اطلبي الآن
               </button>
@@ -291,6 +297,12 @@ export function LumiereLanding({ pack: p, arabicFont }: { pack: Product; arabicF
       </AnimatePresence>
     </div>
   )
+}
+
+// "#3d2a1c" -> "61,42,28" (theme colours must be 6-digit hex)
+function hexRgb(hex: string) {
+  const n = parseInt(hex.replace("#", ""), 16)
+  return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`
 }
 
 // Day half (sun, gold) and night half (moon, silver) slide together once when the band comes on screen.
